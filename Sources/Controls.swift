@@ -1,0 +1,709 @@
+import SwiftUI
+import UniformTypeIdentifiers
+import ServiceManagement
+
+struct ItemEditor: View {
+    private enum TimeField: Hashable { case event, reminder }
+    @ObservedObject var opt: Options
+    @ObservedObject var agenda: Agenda
+    @State var item: AgendaItem
+    @State private var picked: Date
+    @State private var timed: Bool
+    @State private var dateOpen = false
+    @State private var expandedTimeField: TimeField?
+    @State private var endDateOpen = false
+    @State private var deletePrompt = false
+    @FocusState private var focus: Bool
+    @Environment(\.displayScale) private var displayScale
+    @State private var titleSelection: TextSelection?
+    @State private var placingInitialCaret = true
+    @ObservedObject private var google = GoogleSync.shared
+    @State private var upload = false
+    let original: AgendaItem
+    @State private var rangePrompt = false
+    @State private var deleting = false
+    private let onSize: (CGSize, Bool) -> Void
+    let close: () -> Void
+    init(item: AgendaItem,opt: Options,agenda: Agenda,onSize: @escaping (CGSize, Bool) -> Void,close: @escaping () -> Void) {
+        self.onSize = onSize
+        original = item
+        _item = State(initialValue:item)
+        _titleSelection = State(initialValue:TextSelection(insertionPoint:item.title.endIndex))
+        self.opt = opt; self.agenda = agenda; self.close = close
+        let c = CivilDay.calendar(.gregorian,opt.zone)
+        _picked = State(initialValue:item.start ?? c.date(from:DateComponents(year:item.date.year,month:item.date.month,day:item.date.day,hour:9))!)
+        _timed = State(initialValue:item.start != nil)
+    }
+    func save() {
+        item.title = item.title.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard !item.title.isEmpty, item.google?.locked != true, !invalidRepeatEnd else { return }
+        item.date = CivilDay(picked,zone:opt.zone)
+        item.start = item.kind == .event && timed ? picked : nil
+        if item.google == nil {
+            let service:GoogleService = item.kind == .task ? .tasks : .calendar
+            item.uploadAccount = upload && item.rule == nil ? (google.account(service) ?? item.uploadAccount) : nil
+        }
+        if original.occurrenceDay != nil { deleting = false; rangePrompt = true }
+        else { finish(.series) }
+    }
+    func finish(_ range: EditRange) {
+        agenda.edit(item,original:original,range:range,delete:deleting)
+        if agenda.problem == nil { close() }
+    }
+    var body: some View {
+        FittedWindow(width:420,bodyLimit:bodyLimit,spacing:14,inset:20,onSize:onSize) {
+            HStack(spacing:10) {
+                Image(systemName:item.kind == .task ? "checklist" : "calendar").font(.title2).foregroundStyle(.blue)
+                Text(agenda.items.contains(where:{$0.id == item.id}) ? opt.t("ویرایش","Edit item") : opt.t("افزودن","New item")).font(vaz(21,bold:true))
+                Spacer()
+                HStack(spacing:4) {
+                    kindButton(.task,opt.t("کار","Task"),"checkmark.circle")
+                    kindButton(.event,opt.t("رویداد","Event"),"calendar")
+                }
+                .padding(4)
+                .background(.primary.opacity(0.05),in:RoundedRectangle(cornerRadius:11))
+                .disabled(item.google != nil || item.occurrenceDay != nil)
+            }
+        } fields: {
+            editorFields
+        } footer: {
+            HStack {
+                if item.google?.locked != true && agenda.items.contains(where:{$0.id == item.id}) {
+                    Button(role:.destructive) { deletePrompt = true } label:{ Image(systemName:"trash") }
+                }
+                Spacer()
+                Button(opt.t("انصراف","Cancel"),action:close).keyboardShortcut(.cancelAction)
+                Button(opt.t("ذخیره","Save"),action:save).keyboardShortcut(.defaultAction)
+                    .disabled(item.google?.locked == true || invalidRepeatEnd || item.title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .transaction { transaction in
+            transaction.animation = nil
+            transaction.disablesAnimations = true
+        }
+        .font(vaz(14)).environment(\.layoutDirection,opt.fa ? .rightToLeft : .leftToRight)
+        .environment(\.calendar,CivilDay.calendar(opt.primary,opt.zone)).environment(\.timeZone,opt.zone)
+        .environment(\.locale,Locale(identifier:opt.fa ? "fa_IR" : "en_US"))
+         .onAppear {
+            focus = true
+            upload = item.uploadAccount != nil || (agenda.items.allSatisfy{$0.id != item.id} && UserDefaults.standard.bool(forKey:item.kind == .task ? "defaultGoogleTasks" : "defaultGoogleCalendar"))
+        }
+        .onChange(of:item.kind) { _,k in
+            expandedTimeField = nil
+            upload = UserDefaults.standard.bool(forKey:k == .task ? "defaultGoogleTasks" : "defaultGoogleCalendar")
+        }
+        .onChange(of:item.rule?.unit) { _,u in if u != nil { upload = false } }
+        .onChange(of:timed) { _,now in
+            expandedTimeField = nil
+            if item.reminderMinutes != nil { item.reminderMinutes = now ? 15 : 540 }
+        }
+        .confirmationDialog(opt.t("دامنهٔ تغییر","Apply to"),isPresented:$rangePrompt) {
+            Button(opt.t("فقط این مورد","This occurrence")) { finish(.occurrence) }
+            Button(opt.t("این مورد و بعد از آن","This and future occurrences")) { finish(.future) }
+            Button(opt.t("تمام مجموعه","Entire series")) { finish(.series) }
+        }
+        .confirmationDialog(opt.t("این مورد حذف شود؟","Delete this item?"),isPresented:$deletePrompt) {
+            Button(opt.t("حذف","Delete"),role:.destructive) { deleting = true; if original.occurrenceDay != nil { rangePrompt = true } else { finish(.series) } }
+        }
+    }
+    private func kindButton(_ kind: ItemKind, _ title: String, _ icon: String) -> some View {
+        let selected = item.kind == kind
+        return Button { item.kind = kind } label: {
+            Label(title,systemImage:icon)
+                .font(vaz(12,bold:selected))
+                .padding(.horizontal,9).padding(.vertical,7)
+                .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+                .background(selected ? Color.accentColor.opacity(0.13) : .clear,in:RoundedRectangle(cornerRadius:8))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private var startDay: CivilDay { CivilDay(picked,zone:opt.zone) }
+    private var invalidRepeatEnd: Bool { item.rule?.through.map { $0 < startDay } ?? false }
+
+    private func repeatTitle(_ unit: RepeatUnit) -> String {
+        switch unit {
+        case .none: opt.t("هرگز","Never")
+        case .daily: opt.t("روزانه","Daily")
+        case .weekly: opt.t("هفتگی","Weekly")
+        case .monthly: opt.t("ماهانه","Monthly")
+        case .yearly: opt.t("سالانه","Yearly")
+        }
+    }
+
+    private var repeatSettings: some View {
+        VStack(alignment:.leading,spacing:10) {
+            Label(opt.t("تکرار","Repeat"),systemImage:"repeat")
+                .font(vaz(14,bold:true))
+                .accessibilityAddTraits(.isHeader)
+            HStack(spacing:2) {
+                ForEach(RepeatUnit.allCases,id:\.self) { unit in
+                    let selected = (item.rule?.unit ?? .none) == unit
+                    Button {
+                        endDateOpen = false
+                        if unit == .none { item.rule = nil }
+                        else if item.rule == nil {
+                            item.rule = RepeatRule(unit:unit,persian:opt.persianPrimary,zoneID:opt.zone.identifier)
+                        } else { item.rule?.unit = unit }
+                    } label: {
+                        Text(repeatTitle(unit))
+                            .font(vaz(12,bold:selected))
+                            .lineLimit(1).minimumScaleFactor(0.85)
+                            .foregroundStyle(selected ? Color.white : Color.primary)
+                            .frame(maxWidth:.infinity,minHeight:24)
+                            .background(selected ? Color.accentColor : .clear,in:RoundedRectangle(cornerRadius:5))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+            .padding(2)
+            .background(.primary.opacity(0.08),in:RoundedRectangle(cornerRadius:7))
+            .accessibilityElement(children:.contain)
+            .accessibilityLabel(opt.t("تکرار","Repeat"))
+            .disabled(item.google != nil)
+            if let rule = item.rule {
+                Divider()
+                LabeledContent(opt.t("پایان تکرار","End repeat")) {
+                    Picker(opt.t("پایان تکرار","End repeat"),selection:Binding(
+                        get:{ item.rule?.through != nil },set:{ ends in
+                            item.rule?.through = ends ? startDay : nil
+                            endDateOpen = ends
+                        }
+                    )) {
+                        Text(opt.t("بدون پایان","Never")).tag(false)
+                        Text(opt.t("در تاریخ","On date")).tag(true)
+                    }.pickerStyle(.segmented).labelsHidden()
+                }
+                if let end = rule.through {
+                    let kind: Calendar.Identifier = rule.persian ? .persian : .gregorian
+                    LabeledContent(opt.t("تاریخ پایان","End date")) {
+                        DatePickerButton(kind:kind,selection:max(end,startDay),label:end.label(kind),
+                                         earliest:startDay,isPresented:$endDateOpen) { day in
+                            item.rule?.through = day
+                        }
+                    }
+                    if invalidRepeatEnd {
+                        Text(opt.t("تاریخ پایان باید در روز شروع یا بعد از آن باشد.","Choose an end date on or after the start date."))
+                            .foregroundStyle(.red).font(vaz(12))
+                    }
+                }
+                if rule.unit.usesDayOfMonth {
+                    Divider()
+                    LabeledContent(opt.t("روز ناموجود","Missing date")) {
+                        Picker(opt.t("روز ناموجود","Missing date"),selection:Binding(get:{item.rule?.missing ?? .settings},set:{item.rule?.missing = $0})) {
+                            Text(opt.t("طبق تنظیمات","Follow Settings")).tag(MissingDay.settings)
+                            Text(opt.t("آخرین روز","Last day")).tag(MissingDay.last)
+                            Text(opt.t("رد کردن","Skip")).tag(MissingDay.skip)
+                        }.labelsHidden()
+                    }
+                }
+            }
+        }
+        .labeledContentStyle(SettingsLabelStyle())
+        .frame(maxWidth:.infinity,alignment:.leading)
+        .padding(14)
+        .background(.quaternary.opacity(0.45),in:RoundedRectangle(cornerRadius:12))
+    }
+
+    private func alertTitle(_ minutes: Int) -> String {
+        switch minutes {
+        case 0: opt.t("هنگام رویداد","At event time")
+        case 60: opt.t("۱ ساعت قبل","1 hour before")
+        case 1440: opt.t("۱ روز قبل","1 day before")
+        default: opt.t("\(digits(minutes)) دقیقه قبل","\(minutes) minutes before")
+        }
+    }
+
+    private func timeExpansion(_ field: TimeField) -> Binding<Bool> {
+        Binding(get:{ expandedTimeField == field },set:{ open in
+            if open { expandedTimeField = field }
+            else if expandedTimeField == field { expandedTimeField = nil }
+        })
+    }
+
+    private func timePicker(_ field: TimeField, minutes: Binding<Int>) -> some View {
+        FastTimePicker(title:opt.t("ساعت","Time"),opt:opt,minutes:minutes,expanded:timeExpansion(field))
+    }
+
+    private var reminderSettings: some View {
+        VStack(spacing:10) {
+            Toggle(opt.t("یادآوری","Reminder"),isOn:Binding(
+                get:{ item.reminderMinutes != nil },
+                set:{
+                    item.reminderMinutes = $0 ? (timed && item.kind == .event ? 15 : 540) : nil
+                    if !$0 { timeExpansion(.reminder).wrappedValue = false }
+                }
+            ))
+            if let minutes = item.reminderMinutes {
+                Divider()
+                if timed && item.kind == .event {
+                    LabeledContent(opt.t("زمان هشدار","Alert")) {
+                        Menu(alertTitle(minutes)) {
+                            ForEach([0,5,15,30,60],id:\.self) { value in
+                                Button { item.reminderMinutes = value } label: {
+                                    if value == minutes { Label(alertTitle(value),systemImage:"checkmark") }
+                                    else { Text(alertTitle(value)) }
+                                }
+                            }
+                        }
+                        .menuOrder(.fixed)
+                        .accessibilityLabel(opt.t("زمان هشدار","Alert"))
+                        .accessibilityValue(alertTitle(minutes))
+                    }
+                } else {
+                    timePicker(.reminder,minutes:Binding(
+                        get:{ item.reminderMinutes ?? 540 },
+                        set:{ item.reminderMinutes = $0 }
+                    ))
+                }
+            }
+        }
+        .labeledContentStyle(SettingsLabelStyle())
+        .toggleStyle(SettingsSwitchStyle())
+        .padding(14)
+        .background(.quaternary.opacity(0.45),in:RoundedRectangle(cornerRadius:12))
+    }
+
+    private var eventTime: Binding<Int> {
+        let calendar = CivilDay.calendar(.gregorian,opt.zone)
+        return Binding(
+            get:{
+                let parts = calendar.dateComponents([.hour,.minute],from:picked)
+                return (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+            },
+            set:{ minutes in
+                let day = startDay
+                let components = DateComponents(year:day.year,month:day.month,day:day.day,
+                                                hour:minutes / 60,minute:minutes % 60)
+                if let date = calendar.date(from:components) { picked = date }
+            }
+        )
+    }
+
+    private var titleOutline: some View {
+        GeometryReader { proxy in
+            let frame = proxy.frame(in:.global)
+            let left = (frame.minX * displayScale).rounded() / displayScale
+            let top = (frame.minY * displayScale).rounded() / displayScale
+            let right = (frame.maxX * displayScale).rounded() / displayScale
+            let bottom = (frame.maxY * displayScale).rounded() / displayScale
+            let width = (displayScale * (focus ? 1.5 : 1)).rounded() / displayScale
+            let bounds = CGRect(x:left-frame.minX,y:top-frame.minY,width:right-left,height:bottom-top)
+                .insetBy(dx:width/2,dy:width/2)
+            Path(roundedRect:bounds,cornerRadius:10-width/2)
+                .stroke(focus ? Color.accentColor : Color.primary.opacity(0.23),lineWidth:width)
+        }
+    }
+
+    var bodyLimit: CGFloat { min(540,max(180,(NSScreen.main?.visibleFrame.height ?? 700) - 180)) }
+    private var editorFields: some View {
+        VStack(alignment:.leading,spacing:14) {
+            VStack(alignment:.leading,spacing:5) {
+                Text(opt.t("عنوان","Subject")).font(vaz(12,bold:true)).accessibilityHidden(true)
+                TextField(opt.t("عنوان","Subject"),text:$item.title,selection:$titleSelection)
+                    .font(vaz(16)).textFieldStyle(.plain).padding(12)
+                    .background(.background,in:RoundedRectangle(cornerRadius:10))
+                    .overlay {
+                        titleOutline.allowsHitTesting(false)
+                    }
+                    .focused($focus).onSubmit(save)
+                    .onChange(of:titleSelection) { _, selection in
+                        guard placingInitialCaret, let selection else { return }
+                        placingInitialCaret = false
+                        // AppKit can select the existing title when the field first becomes active.
+                        if !selection.isInsertion {
+                            titleSelection = TextSelection(insertionPoint:item.title.endIndex)
+                        }
+                    }
+            }
+            VStack(alignment:.leading,spacing:10) {
+                LabeledContent(opt.t("تاریخ","Date")) {
+                    DatePickerButton(kind:opt.primary,selection:startDay,label:startDay.label(opt.primary),
+                                     isPresented:$dateOpen) { day in
+                        let calendar = CivilDay.calendar(.gregorian,opt.zone)
+                        let time = calendar.dateComponents([.hour,.minute],from:picked)
+                        if let instant = calendar.date(from:DateComponents(year:day.year,month:day.month,day:day.day,hour:time.hour,minute:time.minute)) { picked = instant }
+                    }
+                }
+                if item.kind == .event {
+                    Divider()
+                    Toggle(opt.t("تمام‌روز","All day"),isOn:Binding(get:{ !timed },set:{ timed = !$0 })).toggleStyle(.switch)
+                    if timed {
+                        timePicker(.event,minutes:eventTime)
+                    }
+                }
+            }.labeledContentStyle(SettingsLabelStyle()).padding(14).background(.quaternary.opacity(0.45),in:RoundedRectangle(cornerRadius:12))
+            repeatSettings
+            reminderSettings
+            if !opt.checkpoint {
+                let service:GoogleService = item.kind == .task ? .tasks : .calendar
+                if item.google != nil { LabeledContent(opt.t("محل ذخیره","Destination"),value:item.kind == .task ? "Google Tasks" : "Google Calendar") }
+                else if google.connected.contains(service) {
+                    Picker(opt.t("محل ذخیره","Destination"),selection:$upload) {
+                        Text(opt.t("روی این مک","On this Mac")).tag(false)
+                        Text(item.kind == .task ? "Google Tasks" : "Google Calendar").tag(true)
+                    }.disabled(item.rule != nil)
+                }
+            }
+            if let problem = agenda.problem { Text(problem).foregroundStyle(.red) }
+        }
+    }
+
+}
+
+enum PreferenceTab: CaseIterable {
+    case general, calendars, data, updates, about
+    var icon: String {
+        switch self { case .general: "slider.horizontal.3"; case .calendars: "calendar"; case .data: "externaldrive"; case .updates: "arrow.triangle.2.circlepath"; case .about: "info.circle" }
+    }
+    @MainActor func title(_ o:Options) -> String {
+        switch self { case .general: o.t("عمومی","General"); case .calendars: o.t("تقویم‌ها","Calendars"); case .data: o.t("داده‌ها","Data"); case .updates: o.t("به‌روزرسانی","Updates"); case .about: o.t("درباره","About") }
+    }
+}
+private struct SettingsLabelStyle: LabeledContentStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing:16) {
+            configuration.label
+            Spacer(minLength:12)
+            configuration.content.fixedSize(horizontal:true,vertical:false)
+        }
+    }
+}
+
+private struct SettingsSwitchStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing:16) {
+            configuration.label.accessibilityHidden(true)
+            Spacer(minLength:12)
+            Toggle(isOn:configuration.$isOn) { configuration.label }
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .fixedSize()
+        }
+    }
+}
+
+struct SettingsGroup<Content: View>: View {
+    let title: String?
+    @ViewBuilder var content: Content
+
+    init(_ title: String? = nil, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment:.leading,spacing:9) {
+            if let title {
+                Text(title).font(vaz(15,bold:true)).accessibilityAddTraits(.isHeader)
+            }
+            VStack(spacing:0) {
+                Group(subviews:content) { rows in
+                    ForEach(rows) { row in
+                        if row.id != rows.first?.id { Divider() }
+                        row.frame(maxWidth:.infinity,alignment:.leading).padding(.vertical,10)
+                    }
+                }
+            }
+            .padding(.horizontal,15)
+            .background(.primary.opacity(0.045),in:RoundedRectangle(cornerRadius:14))
+            .overlay { RoundedRectangle(cornerRadius:14).strokeBorder(.primary.opacity(0.055)) }
+        }
+    }
+}
+struct Preferences: View {
+    @ObservedObject var opt: Options
+    @ObservedObject var agenda: Agenda
+    @AppStorage("skipMissing") private var skipMissing = false
+    @State var tab: PreferenceTab = .general
+    @ObservedObject private var services = SystemServices.shared
+    let onSize: (CGSize, Bool) -> Void
+    init(opt: Options,agenda: Agenda,tab: PreferenceTab = .general,onSize: @escaping (CGSize, Bool) -> Void) {
+        self.opt = opt; self.agenda = agenda; _tab = State(initialValue:tab)
+        self.onSize = onSize
+    }
+    var body: some View {
+        FittedWindow(width:580,bodyLimit:429,scrollIdentity:tab,onSize:onSize) {
+            HStack(spacing:9) {
+                ForEach(PreferenceTab.allCases,id:\.self) { value in
+                    Button { tab = value } label:{
+                        VStack(spacing:4) {
+                            Image(systemName:value.icon).font(.system(size:18,weight:.medium))
+                            Text(value.title(opt)).font(vaz(12))
+                        }.frame(width:82,height:52)
+                         .foregroundStyle(tab == value ? Color.accentColor : Color.secondary)
+                         .background(tab == value ? Color.accentColor.opacity(0.085) : .clear,in:RoundedRectangle(cornerRadius:10))
+                         .overlay {
+                            RoundedRectangle(cornerRadius:10)
+                                .strokeBorder(tab == value ? Color.accentColor.opacity(0.23) : .clear)
+                         }
+                         .contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityAddTraits(value == tab ? .isSelected : [])
+                }
+            }.frame(maxWidth:.infinity).padding(.vertical,11).background(Color(nsColor:.windowBackgroundColor))
+            Divider()
+        } fields: {
+            settingsContent
+                .padding(.horizontal,32).padding(.vertical,26)
+        } footer: {
+            EmptyView()
+        }
+        .background(Color(nsColor:.windowBackgroundColor))
+        .font(vaz(13))
+         .environment(\.layoutDirection,opt.fa ? .rightToLeft : .leftToRight)
+         .onReceive(NotificationCenter.default.publisher(for:NSApplication.didBecomeActiveNotification)) { _ in services.loginStatus = SMAppService.mainApp.status }
+    }
+    private func settingsPicker<Value: Hashable, Choices: View>(
+        _ title: String, selection: Binding<Value>, @ViewBuilder choices: () -> Choices
+    ) -> some View {
+        LabeledContent(title) {
+            Picker(title,selection:selection,content:choices)
+                .labelsHidden()
+                .fixedSize()
+        }
+    }
+
+    var settingsContent: some View {
+        VStack(alignment:.leading,spacing:24) {
+        switch tab {
+        case .general:
+            SettingsGroup(opt.t("ظاهر و زبان","Appearance and language")) {
+                settingsPicker(opt.t("زبان","Language"),selection:$opt.language) {
+                    Text(opt.t("زبان مک","Follow Mac")).tag("system"); Text("فارسی").tag("fa"); Text("English").tag("en")
+                }
+                settingsPicker(opt.t("ظاهر","Appearance"),selection:$opt.appearance) {
+                    Text(opt.t("ظاهر مک","Follow Mac")).tag("system")
+                    Text(opt.t("روشن","Light")).tag("light"); Text(opt.t("تیره","Dark")).tag("dark")
+                }
+            }
+            SettingsGroup(opt.t("راه‌اندازی","Startup")) {
+                Toggle(opt.t("اجرا هنگام ورود به مک","Open DalCalendar at login"),isOn:Binding(
+                    get:{ services.loginStatus == .enabled || services.loginStatus == .requiresApproval },set:services.login))
+                if services.loginStatus == .requiresApproval {
+                    Button(opt.t("تأیید در تنظیمات مک","Approve in Login Items")) { SMAppService.openSystemSettingsLoginItems() }
+                }
+                if let message = services.errorText { Text(message).foregroundStyle(.secondary) }
+            }
+        case .calendars:
+            SettingsGroup(opt.t("نوار منو","Menu bar")) {
+                settingsPicker(opt.t("قالب تاریخ","Date format"),selection:$opt.menuBarDateFormat) {
+                    ForEach(MenuBarDateFormat.allCases,id:\.self) { format in
+                        Text(format.title(persian:opt.fa)).tag(format)
+                    }
+                }
+                settingsPicker(opt.t("نشان برنامهٔ امروز","Today’s agenda indicator"),selection:$opt.menuBarAgendaIndicator) {
+                    ForEach(MenuBarAgendaIndicator.allCases,id:\.self) { style in
+                        Text(style.title(persian:opt.fa)).tag(style)
+                    }
+                }
+                Text(opt.t("در حالت نقطه‌های آبی و کهربایی، آبی یعنی امروز رویداد دارید و کهربایی یعنی هنوز کاری برای امروز باقی مانده است. با تکمیل همهٔ کارهای امروز، نقطهٔ کهربایی پنهان می‌شود و با برداشتن تیک یکی از آن‌ها برمی‌گردد.",
+                           "With Blue and amber dots, blue marks today’s events and amber marks unfinished tasks for today. The amber dot disappears when you complete the last task and returns when you uncheck one."))
+                    .font(vaz(12))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal:false,vertical:true)
+                LabeledContent(opt.t("پیش‌نمایش","Preview")) {
+                    HStack(spacing:5 + MenuBarAgendaIndicator.additionalDateSpacing) {
+                        Text(opt.menuBarDate).font(vaz(14,bold:true)).monospacedDigit()
+                        if let icon = opt.menuBarAgendaIndicator.image(for:AgendaIndicatorSummary([
+                            AgendaItem(kind:.event,date:opt.today), AgendaItem(date:opt.today)
+                        ]),persian:opt.fa) {
+                            Image(nsImage:icon).accessibilityHidden(true)
+                        }
+                    }
+                    .environment(\.layoutDirection,.leftToRight)
+                }
+            }
+            SettingsGroup(opt.t("نمایش تاریخ","Date display")) {
+                settingsPicker(opt.t("تقویم اصلی","Primary calendar"),selection:$opt.persianPrimary) {
+                    Text(opt.t("شمسی","Persian")).tag(true); Text(opt.t("میلادی","Gregorian")).tag(false)
+                }
+                Toggle(opt.t("نمایش تقویم دوم","Show secondary calendar"),isOn:$opt.secondary)
+                settingsPicker(opt.t("منطقهٔ زمانی","Time zone"),selection:$opt.tehran) {
+                    Text(opt.t("منطقهٔ زمانی مک","Follow Mac")).tag(false); Text(opt.t("تهران","Tehran")).tag(true)
+                }
+            }
+            SettingsGroup(opt.t("تکرار در ماه‌های کوتاه","Shorter months")) {
+                settingsPicker(opt.t("روز ناموجود","Missing date"),selection:$skipMissing) {
+                    Text(opt.t("آخرین روز","Use the last day")).tag(false)
+                    Text(opt.t("رد کردن","Skip the occurrence")).tag(true)
+                }.onChange(of:skipMissing) { _,v in agenda.defaultSkip = v; agenda.objectWillChange.send(); agenda.didSave?() }
+                Text(opt.t("۳۱ شهریور در مهر به ۳۰ مهر منتقل می‌شود یا رد می‌شود.","A bill on the 31st can move to 30 Mehr or skip Mehr.")).foregroundStyle(.secondary)
+            }
+            SettingsGroup(opt.t("مناسبت‌های ایران","Iranian observances")) {
+                Toggle(opt.t("نمایش نام مناسبت‌ها","Show occasion names"),isOn:$opt.names)
+                Toggle(opt.t("ملی و فرهنگی","National and cultural"),isOn:$opt.cultural).disabled(!opt.names)
+                Toggle(opt.t("دینی و مذهبی","Religious"),isOn:$opt.religious).disabled(!opt.names)
+            }
+            SettingsGroup(opt.t("تعطیلات میلادی","Gregorian holiday regions")) {
+                Toggle(opt.t("منطقهٔ مک","Follow Mac region"),isOn:$opt.followRegion)
+                Toggle(opt.t("ایالات متحده","United States"),isOn:$opt.us); Toggle(opt.t("کانادا","Canada"),isOn:$opt.ca)
+            }
+        case .data:
+            if !opt.checkpoint { GooglePreferences(opt:opt) }
+            SettingsGroup(opt.t("نسخهٔ پشتیبان","Backup")) {
+                LabeledContent(opt.t("داده‌ها و تنظیمات","Agenda and settings")) { Button(opt.t("پشتیبان‌گیری…","Back Up…"),action:backup) }
+                LabeledContent(opt.t("بازیابی نسخهٔ پشتیبان","Restore from a backup")) { Button(opt.t("انتخاب فایل…","Choose File…"),action:restore) }
+            }
+            SettingsGroup(opt.t("خروجی","Export")) {
+                LabeledContent(opt.t("کارها","Tasks")) { Button("CSV…",action:exportTasks) }
+                LabeledContent(opt.t("رویدادها","Events")) { Button("ICS…",action:exportEvents) }
+            }
+        case .updates:
+            SettingsGroup(opt.t("وضعیت به‌روزرسانی","Update status")) {
+                HStack(spacing:12) {
+                    settingsIcon(45)
+                    VStack(alignment:.leading,spacing:1) {
+                        Text("DalCalendar").font(vaz(17,bold:true))
+                        Text(opt.t("نسخهٔ نصب‌شده","Installed version") + "  " + services.version)
+                            .font(vaz(12)).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button(opt.t("بررسی…","Check Now"),action:services.check).disabled(!services.configured)
+                }
+                Label {
+                    Text(services.configured
+                         ? opt.t("بررسی دستی در دسترس است.","Manual update checks are available.")
+                         : opt.t("منبع به‌روزرسانی تنظیم نشده است.","The update feed is unconfigured."))
+                } icon:{
+                    Image(systemName:services.configured ? "arrow.triangle.2.circlepath" : "info.circle.fill")
+                        .foregroundStyle(services.configured ? Color.accentColor : Color.secondary)
+                }.font(vaz(12)).foregroundStyle(.secondary)
+            }
+            SettingsGroup(opt.t("به‌روزرسانی خودکار","Automatic updates")) {
+                Toggle(opt.t("بررسی خودکار","Automatically check for updates"),isOn:Binding(get:{services.automatic},set:services.setAutomatic))
+                Toggle(opt.t("دریافت خودکار به‌روزرسانی‌ها","Automatically download and install updates"),isOn:Binding(get:{services.install},set:services.setInstall)).disabled(!services.automatic)
+            }
+        case .about:
+            SettingsGroup {
+                HStack(spacing:14) {
+                    settingsIcon(64)
+                    VStack(alignment:.leading) { Text("DalCalendar").font(vaz(24,bold:true)); Text(services.version).foregroundStyle(.secondary) }
+                }.padding(.vertical,8)
+            }
+            SettingsGroup(opt.t("سازنده","Credits")) {
+                LabeledContent(opt.t("توسعه‌دهنده","Developer"),value:"Jalal K.")
+                Text("© 2026 J Kheradmand").foregroundStyle(.secondary)
+            }
+        }
+        }
+        .labeledContentStyle(SettingsLabelStyle())
+        .toggleStyle(SettingsSwitchStyle())
+    }
+    func settingsIcon(_ size: CGFloat) -> some View {
+        let icon = Bundle.main.url(forResource:"DalCalendar",withExtension:"icns").flatMap(NSImage.init(contentsOf:))
+        return Image(nsImage:icon ?? NSImage(named:NSImage.applicationIconName) ?? NSImage())
+            .resizable().scaledToFit().frame(width:size,height:size).accessibilityHidden(true)
+    }
+    func save(_ content: String,_ name: String) {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = name
+        if panel.runModal() == .OK, let url = panel.url {
+            do { try Data(content.utf8).write(to:url,options:.atomic) } catch { NSApp.presentError(error) }
+        }
+    }
+    func backup() {
+        do {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted,.sortedKeys]
+            let data = try encoder.encode(LocalBackup(items:agenda.items,options:opt))
+            save(String(decoding:data,as:UTF8.self),"DalCalendar-backup.json")
+        } catch { NSApp.presentError(error) }
+    }
+    func restore() {
+        let picker = NSOpenPanel()
+        picker.allowedContentTypes = [.json]
+        guard picker.runModal() == .OK, let url = picker.url else { return }
+        do {
+            let backup = try JSONDecoder().decode(LocalBackup.self,from:Data(contentsOf:url))
+            try backup.validate()
+            let alert = NSAlert()
+            alert.messageText = opt.t("بازیابی نسخهٔ پشتیبان؟","Restore this backup?")
+            alert.informativeText = opt.t("برنامه و تنظیمات محلی با نسخهٔ پشتیبان جایگزین می‌شوند.","This replaces your local agenda and settings with the backup.")
+            alert.addButton(withTitle:opt.t("انصراف","Cancel"))
+            alert.addButton(withTitle:opt.t("بازیابی","Restore"))
+            guard alert.runModal() == .alertSecondButtonReturn else { return }
+            if agenda.commit(backup.items) { backup.apply(to:opt); if let value = backup.skipMissing { skipMissing = value; agenda.defaultSkip = value }; agenda.didSave?() }
+            else if let message = agenda.problem {
+                let failed = NSAlert(); failed.messageText = message; failed.runModal()
+            }
+        } catch { NSApp.presentError(error) }
+    }
+    func exportTasks() {
+        let header = ["Title","Due date","Completed","Repeat","Repeat ends","Missing day","Completed occurrences"]
+        let tasks = agenda.items.filter { $0.kind == .task && $0.deletionPending != true }
+        let fields = tasks.map { task in
+            let rule = task.rule
+            return [task.title,task.date.iso,task.done ? "true" : "false",
+                    rule?.unit.rawValue ?? "",rule?.through?.iso ?? "",rule?.missing.rawValue ?? "",
+                    rule?.completed.sorted().map(\.iso).joined(separator:" ") ?? ""]
+        }
+        let csv = ([header] + fields).map { row in
+            row.map { "\"" + $0.replacingOccurrences(of:"\"",with:"\"\"") + "\"" }.joined(separator:",")
+        }
+        save("\u{feff}" + csv.joined(separator:"\r\n") + "\r\n","Tasks.csv")
+    }
+    func exportEvents() {
+        save(CalendarExport.events(agenda.items),"Events.ics")
+    }
+}
+
+enum CalendarExport {
+    static func events(_ items: [AgendaItem]) -> String {
+        let format = DateFormatter()
+        format.locale = Locale(identifier:"en_US_POSIX"); format.timeZone = CivilDay.utc
+        format.dateFormat = "yyyyMMdd'T'HHmmss'Z'"
+        let stamp = format.string(from:Date())
+        var lines = ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//DalCalendar//EN","CALSCALE:GREGORIAN"]
+        for item in items where item.kind == .event && item.deletionPending != true {
+            let title = item.title.replacingOccurrences(of:"\\",with:"\\\\")
+                .replacingOccurrences(of:"\r\n",with:"\n").replacingOccurrences(of:"\r",with:"\n")
+                .replacingOccurrences(of:"\n",with:"\\n").replacingOccurrences(of:",",with:"\\,")
+                .replacingOccurrences(of:";",with:"\\;")
+            lines += ["BEGIN:VEVENT","UID:\(item.id)@local.persiancalendar","DTSTAMP:"+stamp]
+            if let date = item.start { lines.append("DTSTART:"+format.string(from:date)) }
+            else { lines.append("DTSTART;VALUE=DATE:"+item.date.iso.replacingOccurrences(of:"-",with:"")) }
+            if let rule = item.rule {
+                var parts = ["FREQ=" + rule.unit.rawValue.uppercased()]
+                let skip = rule.missing == .skip || (rule.missing == .settings && UserDefaults.standard.bool(forKey:"skipMissing"))
+                if rule.unit.usesDayOfMonth && rule.persian {
+                    parts.append("RSCALE=PERSIAN")
+                    parts.append("SKIP=" + (skip ? "OMIT" : "BACKWARD"))
+                }
+                if let last = rule.through {
+                    if item.start == nil {
+                        parts.append("UNTIL=" + last.iso.replacingOccurrences(of:"-",with:""))
+                    } else {
+                        let zone = TimeZone(identifier:rule.zoneID) ?? CivilDay.utc
+                        let next = last.adding(1)
+                        let calendar = CivilDay.calendar(.gregorian,zone)
+                        if let midnight = calendar.date(from:DateComponents(year:next.year,month:next.month,day:next.day)) {
+                            parts.append("UNTIL=" + format.string(from:midnight.addingTimeInterval(-1)))
+                        }
+                    }
+                }
+                lines.append("RRULE:"+parts.joined(separator:";"))
+                var copy = item
+                copy.rule?.excluded = []
+                for day in rule.excluded.sorted() {
+                    if let instant = copy.occurrence(on:day,defaultSkip:skip)?.start { lines.append("EXDATE:"+format.string(from:instant)) }
+                    else if item.start == nil { lines.append("EXDATE;VALUE=DATE:"+day.iso.replacingOccurrences(of:"-",with:"")) }
+                }
+            }
+            lines += ["SUMMARY:"+title,"END:VEVENT"]
+        }
+        lines.append("END:VCALENDAR")
+        return lines.map { line in
+            var result = "", bytes = 0
+            for scalar in line.unicodeScalars {
+                let n = scalar.utf8.count
+                if bytes+n > 75 { result += "\r\n "; bytes = 1 }
+                result.unicodeScalars.append(scalar); bytes += n
+            }
+            return result
+        }.joined(separator:"\r\n") + "\r\n"
+    }
+}

@@ -1,0 +1,101 @@
+name: Release DalCalendar
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.event.created
+    runs-on: xcode-27
+    timeout-minutes: 25
+    env:
+      RELEASE_TAG: ${{ github.ref_name }}
+    steps:
+      - name: Check out tagged source
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Validate version and prepare release notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Info.plist)
+          build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Info.plist)
+          if [[ ! "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ||
+                "$RELEASE_TAG" != "v$version" || ! "$build" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::Push a vX.Y.Z tag matching Info.plist with a positive build number."
+            exit 1
+          fi
+
+          expected="## $version (build $build) — "
+          heading=$(awk '/^## / { print; exit }' CHANGELOG.md)
+          if [[ "$heading" != "$expected"* ]]; then
+            echo "::error::The latest CHANGELOG.md entry must match Info.plist."
+            exit 1
+          fi
+
+          awk '/^## / { if (found++) exit; next } found { print }' CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
+          grep -q '^### Added$' "$RUNNER_TEMP/release-notes.md"
+          grep -q '^### Modified$' "$RUNNER_TEMP/release-notes.md"
+          grep -q '^### Removed$' "$RUNNER_TEMP/release-notes.md"
+          echo "DMG_NAME=DalCalendar-$version-build$build.dmg" >> "$GITHUB_ENV"
+          echo "DEVELOPER_DIR=$(xcode-select -p)" >> "$GITHUB_ENV"
+
+      - name: Test and build for macOS 27
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          [[ "$(xcrun --sdk macosx --show-sdk-version)" == 27.* ]]
+          ./Tests/check.sh
+          ./build.sh
+
+      - name: Verify disk image and bundled app
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd build && shasum -a 256 -c "$DMG_NAME.sha256")
+          hdiutil verify "build/$DMG_NAME"
+          mount="$(mktemp -d "$RUNNER_TEMP/dalcalendar-mount.XXXXXX")"
+          hdiutil attach "build/$DMG_NAME" -readonly -nobrowse -mountpoint "$mount"
+          trap 'hdiutil detach "$mount"' EXIT
+          codesign --verify --deep --strict "$mount/DalCalendar.app"
+          xcrun lipo -verify_arch arm64 "$mount/DalCalendar.app/Contents/MacOS/DalCalendar"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$mount/DalCalendar.app/Contents/Info.plist")" = 27.0
+          test "$(readlink "$mount/Applications")" = /Applications
+          test -f "$mount/install.txt"
+          cmp Install.txt "$mount/install.txt"
+
+      - name: Publish verified release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if is_draft=$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft); then
+            if [[ "$is_draft" == false ]]; then
+              echo "Release $RELEASE_TAG is already published."
+              exit 0
+            fi
+          else
+            gh release create "$RELEASE_TAG" --verify-tag --draft \
+              --title "DalCalendar $RELEASE_TAG" --notes-file "$RUNNER_TEMP/release-notes.md"
+          fi
+
+          gh release upload "$RELEASE_TAG" --clobber "build/$DMG_NAME" "build/$DMG_NAME.sha256"
+          downloaded=$(mktemp -d "$RUNNER_TEMP/dalcalendar-download.XXXXXX")
+          gh release download "$RELEASE_TAG" --dir "$downloaded" \
+            --pattern "$DMG_NAME" --pattern "$DMG_NAME.sha256"
+          cmp "build/$DMG_NAME.sha256" "$downloaded/$DMG_NAME.sha256"
+          (cd "$downloaded" && shasum -a 256 -c "$DMG_NAME.sha256")
+          gh release edit "$RELEASE_TAG" --draft=false

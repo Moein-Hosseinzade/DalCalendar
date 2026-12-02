@@ -1,0 +1,254 @@
+import SwiftUI
+
+func vaz(_ size: CGFloat, bold: Bool = false) -> Font {
+    .custom(bold ? "Vazirmatn-Bold" : "Vazirmatn-Regular", fixedSize:size)
+}
+
+struct CalendarPanel: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @ObservedObject var opt: Options
+    @ObservedObject var agenda: Agenda
+    var about: () -> Void
+    var convert: (CivilDay) -> Void
+    var prefs: () -> Void
+    var edit: (AgendaItem) -> Void
+    @State var today: CivilDay
+    @State var selected: CivilDay
+    @State private var overdueOpen = false
+    let heightLimit: CGFloat
+    init(_ options: Options, _ store: Agenda, limit: CGFloat, initialDay: CivilDay? = nil, about: @escaping () -> Void = {}, convert: @escaping (CivilDay) -> Void = {_ in}, prefs: @escaping () -> Void, edit: @escaping (AgendaItem) -> Void) {
+        self.about = about; self.convert = convert
+        opt = options; agenda = store; self.prefs = prefs; self.edit = edit
+        heightLimit = limit
+        _today = State(initialValue:options.today); _selected = State(initialValue:initialDay ?? options.today)
+    }
+    var primary: Calendar.Identifier { opt.primary }
+    var rows: [AgendaItem] { agenda.on(selected,opt.zone) }
+    var overdue: [AgendaItem] {
+        guard selected == today else { return [] }
+        return agenda.overdue(before:today,zone:opt.zone)
+    }
+    var tomorrow: [AgendaItem] { selected == today ? agenda.on(today.adding(1),opt.zone) : [] }
+    var holidayText: String {
+        let regional = regionalHolidays(selected,regions:opt.regions).map { (opt.fa ? $0.fa : $0.en) + " (" + $0.region + ")" }
+        let iranian = occasions(selected).filter { opt.names && ($0.religious ? opt.religious : opt.cultural) }
+            .map { (opt.fa ? $0.fa : $0.en) + ($0.estimated ? opt.t(" · پیش‌بینی‌شده"," · Estimated") : "") }
+        return (iranian + regional).joined(separator:" · ")
+    }
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            Divider().opacity(0.55).padding(.horizontal,12)
+            VStack(spacing: 8) {
+                progress
+                VStack(spacing: 5) {
+                    monthHeader
+                    calendarGrid
+                }
+                .padding(.horizontal,5).padding(.vertical,8)
+                .background(.regularMaterial.opacity(0.38),in:RoundedRectangle(cornerRadius:15))
+                agendaView
+            }.padding(.horizontal,10).padding(.bottom,10)
+        }
+        .frame(width:358)
+        .font(vaz(13))
+        .environment(\.layoutDirection,opt.fa ? .rightToLeft : .leftToRight)
+        .onReceive(Timer.publish(every:30,on:.main,in:.common).autoconnect()) { _ in refreshToday() }
+        .onChange(of:selected,initial:true) { _,day in if !opt.checkpoint { GoogleSync.shared.showMonth(day) } }
+        .onChange(of:opt.tehran) { _,_ in refreshToday() }
+        .alert(opt.t("ذخیرهٔ اطلاعات","Agenda storage"),isPresented:Binding(get:{agenda.problem != nil},set:{ if !$0 { agenda.problem = nil } })) {
+            Button(opt.t("باشه","OK")) { agenda.problem = nil }
+        } message:{ Text(agenda.problem ?? "") }
+    }
+    func refreshToday() {
+        if selected == today { selected = opt.today }
+        today = opt.today
+    }
+    var header: some View {
+        let date = today.todayLabel(primary,locale:Locale(identifier:opt.fa ? "fa_IR" : "en_US"))
+        return ZStack(alignment:.trailing) {
+            Button { selected = today } label:{
+                Text(opt.fa ? "امروز: " + date : "Today · " + date)
+                    .font(vaz(15)).frame(maxWidth:.infinity)
+            }.buttonStyle(.plain).help(opt.t("بازگشت به امروز","Return to today"))
+            Menu {
+                Button(opt.t("تبدیل تاریخ","Convert Date…")) { convert(selected) }
+                Divider()
+                Button(opt.t("درباره","About"),action:about)
+                Button(opt.t("تنظیمات","Settings"),action:prefs).keyboardShortcut(",")
+                Divider()
+                Button(opt.t("خروج","Quit DalCalendar")) { NSApp.terminate(nil) }.keyboardShortcut("q")
+            } label:{
+                Image(systemName:"slider.horizontal.3")
+                    .font(.system(size:13,weight:.semibold))
+                    .frame(width:26,height:26)
+                    .background(.primary.opacity(0.06),in:RoundedRectangle(cornerRadius:8))
+                    .frame(width:32,height:32)
+                    .contentShape(Rectangle())
+            }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().padding(.trailing,5)
+             .accessibilityLabel(opt.t("منوی تقویم","Calendar menu"))
+
+        }.environment(\.layoutDirection,.leftToRight).frame(height:43)
+    }
+    var progress: some View {
+        let p = today.yearProgress(primary)
+        let persian = primary == .persian
+        let newYear = persian ? opt.t("نوروز","Nowruz") : opt.t("سال نو میلادی","New Year")
+        let remaining = opt.t("\(digits(p.remaining)) روز تا \(newYear)",
+                              "\(p.remaining) \(p.remaining == 1 ? "day" : "days") to \(newYear)")
+        let percentage = Int((p.fraction * 100).rounded())
+        return HStack(spacing:8) {
+            Text(opt.fa ? "\(digits(percentage))٪" : "\(percentage)%").monospacedDigit()
+            GeometryReader { proxy in
+                ZStack(alignment:.leading) {
+                    Capsule().fill(Color.blue.opacity(0.13))
+                    Capsule().fill(Color.blue).frame(width:proxy.size.width * p.fraction)
+                }
+            }.frame(height:2).accessibilityLabel(persian
+                ? opt.t("سال شمسی","Persian year") : opt.t("سال میلادی","Gregorian year"))
+            Text(remaining)
+        }.font(vaz(10)).foregroundStyle(Color.blue).padding(.horizontal,9).padding(.top,13)
+    }
+    var monthHeader: some View {
+        HStack {
+            nav("chevron.left",1)
+            Spacer()
+            VStack(spacing:0) {
+                Text(heading(selected,primary)).font(vaz(21,bold:true))
+                if opt.secondary { Text(subtitle(selected,primary:primary)).font(vaz(14)).foregroundStyle(.secondary) }
+            }
+            Spacer()
+            nav("chevron.right",-1)
+        }.padding(.horizontal,8).environment(\.layoutDirection,.leftToRight)
+    }
+    func nav(_ symbol: String,_ offset: Int) -> some View {
+        Button { selected = selected.moveMonth(offset,primary) } label:{
+            Image(systemName:symbol).font(.system(size:17,weight:.medium)).frame(width:48,height:44).contentShape(Rectangle())
+        }.buttonStyle(.plain).foregroundStyle(.secondary)
+            .accessibilityLabel(offset == 1 ? opt.t("ماه بعد","Next month") : opt.t("ماه قبل","Previous month"))
+    }
+    var calendarGrid: some View {
+        let days = selected.grid(primary)
+        let weekdays = opt.persianPrimary ? ["ج","پ","چ","س","د","ی","ش"] : ["F","T","W","T","M","S","S"]
+        return VStack(spacing:1) {
+            HStack(spacing:0) {
+                ForEach(weekdays.indices,id:\.self) { i in Text(weekdays[i]).font(vaz(13,bold:true)).frame(maxWidth:.infinity) }
+            }.padding(.vertical,5)
+            ForEach(0..<days.count/7,id:\.self) { row in
+                HStack(spacing:0) {
+                    ForEach(0..<7,id:\.self) { col in cell(days[row*7+6-col]) }
+                }
+            }
+        }.environment(\.layoutDirection,.leftToRight)
+    }
+    func cell(_ day: CivilDay) -> some View {
+        let p = day.parts(.persian), red = p.weekday == 6 || occasions(day).contains { $0.holiday }
+        let active = selected == day
+        let todayColor = Color(red:0.98,green:0.83,blue:0.40)
+        let persianColor: Color = red ? .red : .primary
+        let gcolor: Color = regionalHolidays(day,regions:opt.regions).isEmpty ? .primary : .red
+        let summary = AgendaIndicatorSummary(agenda.instances(day,opt.zone))
+        return Button { selected = day } label:{
+            ZStack {
+                if active {
+                    Circle().fill(day == today
+                                  ? todayColor.opacity(colorScheme == .dark ? 0.24 : 0.67)
+                                  : Color.primary.opacity(0.105))
+                        .frame(width:44,height:44)
+                }
+                else if day == today {
+                    Circle().strokeBorder(todayColor,lineWidth:1).frame(width:44,height:44)
+                }
+                VStack(spacing:-3) {
+                    Text(opt.persianPrimary ? digits(p.day!) : String(day.day))
+                        .font(vaz(18)).foregroundStyle(opt.persianPrimary ? persianColor : gcolor)
+                    if opt.secondary {
+                        Text(opt.persianPrimary ? String(day.day) : digits(p.day!))
+                            .font(vaz(9)).foregroundStyle((opt.persianPrimary ? gcolor : persianColor).opacity((opt.persianPrimary ? gcolor : persianColor) == .red ? 1 : 0.60))
+                    }
+                }
+                if summary.events > 0 || summary.unfinishedTasks > 0 {
+                    HStack(spacing:3) {
+                        if summary.events > 0 {
+                            Circle().fill(Color(red:0,green:0.53,blue:1)).frame(width:3,height:3)
+                        }
+                        if summary.unfinishedTasks > 0 {
+                            Circle().fill(Color(red:0.74,green:0.53,blue:0)).frame(width:3,height:3)
+                        }
+                    }.offset(y:19).accessibilityHidden(true)
+                }
+            }.frame(maxWidth:.infinity).frame(height:43).contentShape(Rectangle())
+        }.buttonStyle(.plain).opacity(day.parts(primary).month == selected.parts(primary).month ? 1 : 0.30)
+            .accessibilityLabel(day.iso + " · " + digits(p.day!) + " " + heading(day,.persian))
+            .accessibilityValue(summary.total == 0 ? "" : opt.t("\(digits(summary.total)) مورد","\(summary.total) agenda items"))
+            .accessibilityAddTraits(active ? .isSelected : [])
+    }
+    var agendaView: some View {
+        let gridHeight = CGFloat(selected.grid(primary).count / 7) * 44
+        let room = max(75,heightLimit - gridHeight - 213)
+        return ViewThatFits(in:.vertical) {
+            agendaContent.fixedSize(horizontal:false,vertical:true)
+            ScrollView { agendaContent }.frame(height:room)
+        }.frame(maxHeight:room).fixedSize(horizontal:false,vertical:true)
+
+    }
+    var agendaContent: some View {
+        VStack(alignment:.leading,spacing:3) {
+            if !holidayText.isEmpty {
+                Text(holidayText).font(vaz(12)).foregroundStyle(.secondary).lineLimit(1)
+                    .help(holidayText).padding(.vertical,3)
+            }
+            HStack {
+                if !rows.isEmpty { Text(selected == today ? opt.t("امروز","Today") : opt.t("برنامهٔ روز","Agenda")).font(vaz(12,bold:true)) }
+                Spacer()
+                Button { edit(AgendaItem(date:selected)) } label:{
+                    Image(systemName:"plus").frame(width:27,height:21)
+                }.buttonStyle(.bordered).controlSize(.small)
+                    .accessibilityLabel(opt.t("افزودن کار یا رویداد","Add task or event"))
+            }
+            ForEach(rows) { item in row(item) }
+            if !overdue.isEmpty {
+                Button {
+                    overdueOpen.toggle()
+                } label: {
+                    HStack(spacing:5) {
+                        Image(systemName:overdueOpen ? "chevron.down" : "chevron.forward")
+                            .font(.system(size:8,weight:.semibold)).foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                        Text(opt.t("عقب‌افتاده","Overdue") + " (\(overdue.count))").font(vaz(12,bold:true))
+                    }
+                    .frame(maxWidth:.infinity,minHeight:22,alignment:.leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityValue(overdueOpen ? opt.t("باز","Expanded") : opt.t("بسته","Collapsed"))
+                if overdueOpen {
+                    ForEach(overdue,id:\.rowID) { item in row(item) }
+                }
+            }
+            if !tomorrow.isEmpty {
+                Text(opt.t("فردا","Tomorrow")).font(vaz(12,bold:true)).foregroundStyle(.secondary).padding(.top,4)
+                ForEach(tomorrow) { item in row(item) }
+            }
+        }.padding(.horizontal,8)
+    }
+    func row(_ item: AgendaItem) -> some View {
+        HStack(spacing:8) {
+            if item.kind == .event {
+                Capsule().fill(Color.blue).frame(width:3,height:19).accessibilityHidden(true)
+            }
+            if item.kind == .task {
+                Button {
+                    agenda.toggleDone(item)
+                } label:{ Image(systemName:item.done ? "checkmark.circle.fill" : "circle") }
+                .buttonStyle(.plain).accessibilityLabel(opt.t("تغییر وضعیت کار","Toggle task completion"))
+            } else if let start = item.start {
+                Text(start.formatted(Date.FormatStyle(date:.omitted,time:.shortened,locale:Locale(identifier:opt.fa ? "fa_IR" : "en_US"),timeZone:opt.zone)))
+                    .font(vaz(11)).foregroundStyle(.secondary)
+            } else { Text(opt.t("تمام‌روز","All day")).font(vaz(11)).foregroundStyle(.secondary) }
+            Button { edit(item) } label:{
+                Text(item.title).strikethrough(item.done).lineLimit(1).frame(maxWidth:.infinity,alignment:.leading)
+            }.buttonStyle(.plain)
+        }.frame(height:27)
+    }
+}

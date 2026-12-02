@@ -1,0 +1,13 @@
+DalCalendar — Installation
+
+1. Quit DalCalendar if an older version is currently running.
+2. Drag DalCalendar.app into the Applications folder.
+3. Open DalCalendar from Applications, then click the date in your menu bar.
+   (Right-click the menu-bar date for New Task or Event, Convert Date, Settings, and Quit.)
+
+Requirements:
+- macOS 27 or later on an Apple silicon Mac.
+
+If macOS blocks opening an unsigned/ad-hoc build:
+- Open System Settings -> Privacy & Security and click "Open Anyway", or run:
+  xattr -cr /Applications/DalCalendar.app

@@ -1,0 +1,7 @@
+bugs/
+developer_docs/
+build/
+generated_images/
+AGENTS.md
+PLAN.md
+.DS_Store

@@ -1,0 +1,412 @@
+# DalCalendar release notes
+
+---
+
+## 0.12.3 (build 32) — 2026-12-01
+
+### Added
+
+- Added distinct calendar grid markers for events and unchecked tasks.
+
+### Modified
+
+- The calendar displays blue for events and amber for unchecked tasks, with both dots when both types are present.
+
+### Removed
+
+- Removed count-based coloring from calendar grid indicators.
+
+## 0.12.2 (build 31) — 2026-12-01
+
+### Added
+
+- Added four points between the menu-bar date and its agenda indicator.
+
+### Modified
+
+- Matched the Settings preview’s added spacing to the menu bar.
+
+### Removed
+
+- No removals.
+
+## 0.12.1 (build 30) — 2026-12-01
+
+### Added
+
+- The amber dot reappears when a completed task for today is unchecked.
+- Explained the indicator in Settings and the README.
+
+### Modified
+
+- The default blue-and-amber indicator counts only unfinished tasks for its amber dot.
+
+### Removed
+
+- The amber dot disappears when all of today’s tasks are complete.
+
+## 0.12.0 (build 29) — 2026-12-01
+
+### Added
+
+- Added ten menu-bar agenda indicator styles and an Off option under Calendars settings.
+- The default shows a blue dot for events and an amber dot for tasks scheduled today.
+
+### Modified
+
+- The menu-bar preview reflects the indicator style, and backups include the preference.
+
+### Removed
+
+- No removals.
+
+## 0.11.0 (build 28) — 2026-12-01
+
+### Added
+
+- Added New Task or Event as the first item in the menu-bar context menu.
+
+### Modified
+
+- The context menu can open the existing agenda editor directly on today’s date.
+
+### Removed
+
+- No removals.
+
+## 0.10.0 (build 27) — 2026-12-01
+
+### Added
+
+- Added Full date with weekday as a menu-bar date format, including the calendar year.
+
+### Modified
+
+- Used the calendar header’s full-date formatter for the new menu-bar format.
+
+### Removed
+
+- No removals.
+
+## 0.9.3 (build 26) — 2026-12-01
+
+### Added
+
+- Added migration of existing tasks and events to the DalCalendar agenda folder.
+- Added a developer guide to date conversion and holiday maintenance.
+
+### Modified
+
+- New agenda writes go to `~/Library/Application Support/local.jey.DalCalendar/agenda.json`.
+
+### Removed
+
+- Removed the legacy folder from the normal agenda write path.
+
+## 0.9.2 (build 25) — 2026-12-01
+
+### Added
+
+- Added Finder-compatible 16×16 and 32×32 icon representations.
+
+### Modified
+
+- Encoded the original small icon artwork as RGB with separate alpha masks.
+
+### Removed
+
+- Removed the small PNG entries that Finder displayed as colored noise.
+
+## 0.9.1 (build 24) — 2026-12-01
+
+### Added
+
+- Added a consistent inset around the menu popup’s header divider.
+
+### Modified
+
+- The glass outline uses the popup’s actual size, preserving the rounded top corners and pointer together.
+
+### Removed
+
+- Removed the stretched mask that distorted the popup edges on some displays.
+
+## 0.9.0 (build 23) — 2026-12-01
+
+### Added
+
+- Added six menu-bar date formats in Calendars settings, including weekday variants and a Persian and Gregorian display.
+
+### Modified
+
+- The menu-bar date refreshes when its format, primary calendar, or time zone changes. Backups save the selected format.
+
+### Removed
+
+- Removed the day-only restriction on the menu-bar date.
+
+## 0.8.1 (build 22) — 2026-12-01
+
+### Added
+
+- Added a swap button between the source and result cards in Date Converter.
+
+### Modified
+
+- Gave the source calendar, result, and copy action dedicated space. Invalid input keeps the result card at the same height.
+
+### Removed
+
+- Removed the direction selector and the unlabeled icon-only copy action.
+
+## 0.8.0 (build 21) — 2026-12-01
+
+### Added
+
+- Escape dismisses the menu-bar calendar while it is visible, including after focus moves to another app.
+
+### Modified
+
+- The Today date, year progress, and New Year countdown follow the primary calendar.
+
+### Removed
+
+- Clicking elsewhere on the desktop no longer dismisses the menu-bar calendar.
+
+## 0.7.0 (build 20) — 2026-12-01
+
+### Added
+
+- Added Daily recurrence for tasks and events, with support for end dates, exceptions, reminders, and export.
+
+### Modified
+
+- The Repeat card matches the width of the other cards, and its five options share the full row.
+
+### Removed
+
+- Removed the separate Frequency label from the Repeat card.
+
+## 0.6.2 (build 19) — 2026-12-01
+
+### Added
+
+- Added pixel alignment to the item editor’s title outline for standard-density and Retina displays.
+
+### Modified
+
+- The title field opens with a caret at the end of the title.
+
+### Removed
+
+- Removed visible scroll indicators from the resizing forms.
+
+## 0.6.1 (build 18) — 2026-12-01
+
+### Added
+
+- Added checks for popup resize frames at 1× and 2× display scales.
+
+### Modified
+
+- The entire Overdue row opens and closes the list of older tasks.
+- The menu-bar calendar keeps the header and day grid anchored while the bottom edge follows the selected day’s agenda.
+
+### Removed
+
+- Removed subpixel window motion and glass-mask rebuilding during menu popup resizing.
+
+## 0.6.0 (build 17) — 2026-12-01
+
+### Added
+
+- Added frosted date popovers to the left of the item date, repeat end date, and Date Converter controls.
+- Added a frosted time popover below the event and reminder time controls.
+
+### Modified
+
+- Windows ease their bottom edge down or up when their content changes height. The animation follows the macOS Reduce Motion setting.
+
+### Removed
+
+- Removed inline picker expansion and the automatic scrolling it required.
+
+## 0.5.5 (build 16) — 2026-11-30
+
+### Added
+
+- Added a visibility check when opening time controls so scrolling occurs only if the picker is clipped.
+
+### Modified
+
+- The editor applies option changes without layout animations.
+
+### Removed
+
+- Removed the ongoing form-height updates and duplicate scroll commands after the editor opens.
+
+## 0.5.4 (build 15) — 2026-11-30
+
+### Added
+
+- Added README screenshots and project guidance for editor sizing and state.
+
+### Modified
+
+- The editor fits its form before presentation and expands controls inside one scroll view.
+
+### Removed
+
+- Removed native window resizing while the editor is open to prevent content from jumping.
+
+## 0.5.3 (build 14) — 2026-11-30
+
+### Added
+
+- The editor window follows the measured form height.
+
+### Modified
+
+- Kept the top edge steady while the editor grows or shrinks. Long forms continue to scroll.
+
+### Removed
+
+- Removed excess space above and below shorter task and event forms.
+
+## 0.5.2 (build 13) — 2026-11-30
+
+### Added
+
+- The editor scrolls to the hour and minute rows when a time picker opens.
+
+### Modified
+
+- The editor keeps a single scrollable form as its height changes.
+
+### Removed
+
+- Opening the reminder time picker no longer loses its expanded state when the form reaches its height limit.
+
+## 0.5.1 (build 12) — 2026-11-30
+
+### Added
+
+- Date Converter shows a brief confirmation beside the copy button.
+
+### Modified
+
+- Repeat frequency and end-date choices appear side by side.
+
+### Removed
+
+- Replaced the repeat frequency and end-date dropdowns.
+
+## 0.5.0 (build 11) — 2026-11-30
+
+### Added
+
+- Added an expandable time picker with 12 hour buttons, five-minute increments and AM/PM controls for events and reminders.
+
+### Modified
+
+- Enlarged the gray selection circle so it contains the agenda dots.
+
+### Removed
+
+- Replaced the native time fields with the shared time picker.
+
+## 0.4.2 (build 10) — 2026-11-30
+
+### Added
+
+- Applied the approved yellow highlight to today’s date.
+
+### Modified
+
+- Softened the yellow fill in Dark Mode to keep the date and its agenda dots legible.
+
+### Removed
+
+- Replaced today’s gray outline with a yellow outline when another date is selected.
+
+## 0.4.1 (build 9) — 2026-11-30
+
+### Added
+
+- Added more space above the year-progress row.
+
+### Modified
+
+- Enlarged the current-date circle so the agenda dots fit inside it.
+- Made the year-progress row blue and aligned the reminder controls.
+
+### Removed
+
+- Removed the one-day lead time from the list of new alert choices. Saved alerts retain their lead times.
+
+## 0.4.0 (build 8) — 2026-11-30
+
+### Added
+
+- An optional inclusive end date for repeating tasks and events.
+- A right-click menu on the menu-bar date with Convert Date, About, Settings, Check for Updates, and Quit.
+
+### Modified
+
+- Redesigned the Task and Event selector with icons and a selected state.
+- Grouped repeat options and added a visible focus border to the subject field.
+
+### Removed
+
+- Disabled end dates before the selected start date.
+
+## 0.3.1 (build 6) — 2026-11-30
+
+### Added
+
+- Mirrored alignment for Settings controls in Persian and English.
+
+### Modified
+
+- Aligned switches and option menus at the opposite edge from their labels.
+
+### Removed
+
+- Removed blue accent bars from task rows. Event rows retain their blue bars.
+
+## 0.3.0 (build 5) — 2026-11-30
+
+### Added
+
+- DalCalendar icon with blue and dark-yellow agenda dots.
+- A second, dark-yellow marker for dates with two or more agenda items.
+
+### Modified
+
+- Centered the Settings tabs and arranged options in rounded, divided groups. The Updates tab shows the app icon, installed version and feed status.
+
+- Replaced the ellipsis icon with a sliders control and shortened the About and Settings labels.
+
+### Removed
+
+- Fixed the menu-bar date button reopening the popup on the click that should dismiss it.
+
+## 0.2.0 (build 3) — 2026-11-30
+
+### Added
+
+- Convert Date, About, Settings and Quit in the calendar menu.
+- Preferences for opening at login and controlling Sparkle checks and installations. This personal build has no update feed.
+- Weekly, monthly and annual local series, configurable missing-day behavior, occurrence editing and optional macOS reminders.
+- Optional Google Desktop OAuth connections for dated items in the default Tasks list and selected Google calendars. Includes per-type destinations and conflict choices.
+
+### Modified
+
+- Renamed the application DalCalendar and preserved its existing data and preferences identifiers.
+- Organized bilingual settings into five tabs. Added developer attribution, version and copyright under About.
+- Redesigned the editor and added blue leading bars to agenda rows. Expanded each month-navigation target to 48 × 44 points.
+- Added explicitly labeled estimates for future lunar observances.
+
+### Removed
+
+- Replaced the system date picker that could display a different Persian month from its selected date.
