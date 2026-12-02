@@ -14,11 +14,20 @@ Requires **macOS 27 or later** on an **Apple silicon Mac**.
 
 [GitHub Releases](https://github.com/mrkheradmand/DalCalendar/releases) · [Release notes](CHANGELOG.md)
 
+## Install DalCalendar
+
+1. Download the `.dmg` from [GitHub Releases](https://github.com/mrkheradmand/DalCalendar/releases). If you’re updating, quit DalCalendar first.
+2. Open the `.dmg` and drag **DalCalendar.app** into **Applications**. If you downloaded a `.zip`, unzip it first and move the app into **Applications**.
+3. Open **DalCalendar** from **Applications**, then click the date in your menu bar.
+
+**If macOS blocks the first launch:** After trying to open DalCalendar, go to **System Settings → Privacy & Security** and click **Open Anyway**. Only do this for a copy you downloaded from the project’s GitHub Releases page. [Apple’s instructions](https://support.apple.com/en-us/102445)
+
+The disk image also includes [the installation note](Install.txt), which has a Terminal alternative.
+
 ## Get started
 
-1. Unzip the release and move **DalCalendar.app** to **Applications**. If you’re updating, quit the running copy first.
-2. Open DalCalendar, then click the date in your menu bar. Click it again or press **Esc** to close the popup. Clicking elsewhere on the desktop leaves the popup open.
-3. Select a day and click **+** to add a task or event. To start with today’s date, right-click the menu-bar date and choose **New Task or Event**. The same menu offers **Convert Date**, **About**, **Settings**, **Check for Updates** when enabled, and **Quit**.
+- Click the menu-bar date again or press **Esc** to close the popup. Clicking elsewhere on the desktop leaves the popup open.
+- Select a day and click **+** to add a task or event. To start with today’s date, right-click the menu-bar date and choose **New Task or Event**. The same menu offers **Convert Date**, **About**, **Settings**, **Check for Updates** when enabled, and **Quit**.
 
 ## Browse dates and see what’s planned
 
