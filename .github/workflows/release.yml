@@ -25,7 +25,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Validate version and prepare release notes
+      - name: Validate release metadata
         shell: bash
         run: |
           set -euo pipefail
@@ -44,10 +44,10 @@ jobs:
             exit 1
           fi
 
-          awk '/^## / { if (found++) exit; next } found { print }' CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
-          grep -q '^### Added$' "$RUNNER_TEMP/release-notes.md"
-          grep -q '^### Modified$' "$RUNNER_TEMP/release-notes.md"
-          grep -q '^### Removed$' "$RUNNER_TEMP/release-notes.md"
+          latest_entry=$(awk '/^## / { if (found++) exit; next } found { print }' CHANGELOG.md)
+          grep -q '^### Added$' <<< "$latest_entry"
+          grep -q '^### Modified$' <<< "$latest_entry"
+          grep -q '^### Removed$' <<< "$latest_entry"
           echo "DMG_NAME=DalCalendar-$version-build$build.dmg" >> "$GITHUB_ENV"
           echo "DEVELOPER_DIR=$(xcode-select -p)" >> "$GITHUB_ENV"
 
@@ -87,9 +87,15 @@ jobs:
               echo "Release $RELEASE_TAG is already published."
               exit 0
             fi
-          else
+          fi
+
+          notes="$RUNNER_TEMP/release-notes.md"
+          gh api --paginate --slurp 'repos/{owner}/{repo}/releases?per_page=100' |
+            python3 scripts/release_notes.py "$RELEASE_TAG" CHANGELOG.md > "$notes"
+
+          if [[ "$is_draft" != true ]]; then
             gh release create "$RELEASE_TAG" --verify-tag --draft \
-              --title "DalCalendar $RELEASE_TAG" --notes-file "$RUNNER_TEMP/release-notes.md"
+              --title "DalCalendar $RELEASE_TAG" --notes-file "$notes"
           fi
 
           gh release upload "$RELEASE_TAG" --clobber "build/$DMG_NAME" "build/$DMG_NAME.sha256"
@@ -98,4 +104,4 @@ jobs:
             --pattern "$DMG_NAME" --pattern "$DMG_NAME.sha256"
           cmp "build/$DMG_NAME.sha256" "$downloaded/$DMG_NAME.sha256"
           (cd "$downloaded" && shasum -a 256 -c "$DMG_NAME.sha256")
-          gh release edit "$RELEASE_TAG" --draft=false
+          gh release edit "$RELEASE_TAG" --draft=false --notes-file "$notes"
