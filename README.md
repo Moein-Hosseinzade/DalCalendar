@@ -8,7 +8,7 @@ See what’s on today, plan a recurring task, or convert a date without opening 
 
 *Product mockup based on the DalCalendar interface.*
 
-**Version 0.13.1 · build 35**
+**Version 0.14.0 · build 38**
 
 Requires **macOS 27 or later** on an **Apple silicon Mac**.
 
@@ -34,7 +34,7 @@ The disk image also includes [the installation note](Install.txt), which has a T
 - **Two calendars in one grid.** Make Persian (Solar Hijri) or Gregorian primary, and show or hide the matching date in the other calendar. Use the month arrows to browse and click the header to return to today.
 - **Agenda at a glance.** Select any day to see its items. A blue dot under a date means there’s an event. An amber dot means there’s an unchecked task. A day with both shows both dots. Complete the last unchecked task and the amber dot disappears.
 - **Today, tomorrow, and overdue.** When viewing today, glance at tomorrow’s agenda and click **Overdue** to expand older unchecked tasks. Click an item to edit it, or use the circle next to a task to check or uncheck it.
-- **Year progress.** The header date, progress bar, and countdown follow your primary calendar. Persian counts down to **Nowruz**, and Gregorian counts down to **January 1**.
+- **Year progress.** The header date, progress bar, and countdown follow your primary calendar. Persian counts down to **Nowruz**, and Gregorian counts down to **January 1**. Choose from 20 colors under **Settings → Calendars → Countdown color**.
 - **Holidays and observances.** Show Iranian national, cultural, and religious names, and choose U.S. or Canadian holiday coverage or follow your Mac’s region. Bundled dates cover Iranian public holidays and selected observances for **1405**, selected U.S. and Canadian dates for **2026**, and **January 1, 2027**. Selected later lunar dates are labeled as estimates.
 
 ## Plan tasks and events

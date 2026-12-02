@@ -79,18 +79,6 @@ func subtitle(_ day: CivilDay, primary: Calendar.Identifier) -> String {
 enum MenuBarDateFormat: String, CaseIterable, Codable {
     case day, monthDay, yearMonthDay, weekdayDay, weekdayMonthDay, fullDate, bothCalendars
 
-    func title(persian: Bool) -> String {
-        switch self {
-        case .day: persian ? "روز" : "Day"
-        case .monthDay: persian ? "ماه و روز" : "Month and day"
-        case .yearMonthDay: persian ? "سال، ماه و روز" : "Year, month, and day"
-        case .weekdayDay: persian ? "روز هفته و شمارهٔ روز" : "Weekday and day"
-        case .weekdayMonthDay: persian ? "روز هفته، ماه و روز" : "Weekday, month, and day"
-        case .fullDate: persian ? "تاریخ کامل با روز هفته" : "Full date with weekday"
-        case .bothCalendars: persian ? "هر دو تقویم" : "Both calendars"
-        }
-    }
-
     func display(_ date: CivilDay, primary: Calendar.Identifier) -> String {
         let persian = primary == .persian
         let parts = date.parts(primary)

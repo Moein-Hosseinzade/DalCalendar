@@ -97,17 +97,19 @@ struct CalendarPanel: View {
         let remaining = opt.t("\(digits(p.remaining)) روز تا \(newYear)",
                               "\(p.remaining) \(p.remaining == 1 ? "day" : "days") to \(newYear)")
         let percentage = Int((p.fraction * 100).rounded())
+        let accent = opt.countdownColor.color(in:colorScheme)
         return HStack(spacing:8) {
             Text(opt.fa ? "\(digits(percentage))٪" : "\(percentage)%").monospacedDigit()
             GeometryReader { proxy in
                 ZStack(alignment:.leading) {
-                    Capsule().fill(Color.blue.opacity(0.13))
-                    Capsule().fill(Color.blue).frame(width:proxy.size.width * p.fraction)
+                    Capsule().fill(accent.opacity(0.13))
+                    Capsule().fill(accent).frame(width:proxy.size.width * p.fraction)
                 }
             }.frame(height:2).accessibilityLabel(persian
                 ? opt.t("سال شمسی","Persian year") : opt.t("سال میلادی","Gregorian year"))
             Text(remaining)
-        }.font(vaz(10)).foregroundStyle(Color.blue).padding(.horizontal,9).padding(.top,13)
+        }.font(vaz(10)).foregroundStyle(opt.countdownColor.color(in:colorScheme,forText:true))
+         .padding(.horizontal,9).padding(.top,13)
     }
     var monthHeader: some View {
         HStack {

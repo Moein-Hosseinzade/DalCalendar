@@ -16,17 +16,23 @@ import Foundation
         precondition(options.menuBarAgendaIndicator == .doubleDot)
         options.menuBarAgendaIndicator = .countBadge
         options.menuBarDateFormat = .bothCalendars
+        options.countdownColor = .plum
         let json = try JSONEncoder().encode(LocalBackup(items:read.items,options:options))
         let backup = try JSONDecoder().decode(LocalBackup.self,from:json)
         try backup.validate()
         precondition(backup.items == read.items)
         precondition(Options(checkpoint:true).menuBarDateFormat == .day)
         precondition(backup.menuBarDateFormat == .bothCalendars)
+        precondition(CountdownColor.allCases.count == 20)
+        precondition(Options(checkpoint:true).countdownColor == .cobalt)
+        precondition(backup.countdownColor == .plum)
         var legacyJSON = try JSONSerialization.jsonObject(with:json) as! [String:Any]
         legacyJSON.removeValue(forKey:"menuBarDateFormat")
+        legacyJSON.removeValue(forKey:"countdownColor")
         let legacy = try JSONDecoder().decode(LocalBackup.self,from:JSONSerialization.data(withJSONObject:legacyJSON))
         try legacy.validate()
         precondition(legacy.menuBarDateFormat == nil)
+        precondition(legacy.countdownColor == nil)
         let migratedURL = dir.appendingPathComponent("DalCalendar/agenda.json")
         let legacyData = try Data(contentsOf:url)
         let migrated = Agenda(file:migratedURL,migratingFrom:url)

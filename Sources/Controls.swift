@@ -415,6 +415,104 @@ struct SettingsGroup<Content: View>: View {
         }
     }
 }
+struct MenuBarIndicatorPicker: NSViewRepresentable {
+    let title: String
+    let persian: Bool
+    let sample: AgendaIndicatorSummary
+    @Binding var selection: MenuBarAgendaIndicator
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeNSView(context: Context) -> NSPopUpButton {
+        let button = NSPopUpButton(frame:.zero,pullsDown:false)
+        button.target = context.coordinator
+        button.action = #selector(Coordinator.selectIndicator(_:))
+        return button
+    }
+
+    func updateNSView(_ button: NSPopUpButton, context: Context) {
+        let coordinator = context.coordinator
+        coordinator.selection = $selection
+        if coordinator.persian != persian {
+            coordinator.persian = persian
+            let direction: NSUserInterfaceLayoutDirection = persian ? .rightToLeft : .leftToRight
+            button.userInterfaceLayoutDirection = direction
+            button.menu?.userInterfaceLayoutDirection = direction
+            button.setAccessibilityLabel(title)
+            button.removeAllItems()
+            for style in MenuBarAgendaIndicator.allCases {
+                button.addItem(withTitle:style.title(persian:persian))
+                button.lastItem?.representedObject = style.rawValue
+                button.lastItem?.image = style.image(for:sample,persian:persian)
+                    ?? NSImage(systemSymbolName:"circle.slash",accessibilityDescription:nil)
+            }
+        }
+        button.selectItem(withTitle:selection.title(persian:persian))
+    }
+
+    @MainActor final class Coordinator: NSObject {
+        var persian: Bool?
+        var selection: Binding<MenuBarAgendaIndicator>?
+
+        @objc func selectIndicator(_ button: NSPopUpButton) {
+            guard let rawValue = button.selectedItem?.representedObject as? String,
+                  let style = MenuBarAgendaIndicator(rawValue:rawValue) else { return }
+            selection?.wrappedValue = style
+        }
+    }
+}
+
+struct CountdownColorPicker: View {
+    @Environment(\.colorScheme) private var scheme
+    @State private var isOpen = false
+    let title: String
+    let persian: Bool
+    @Binding var selection: CountdownColor
+
+    var body: some View {
+        Button {
+            isOpen.toggle()
+        } label: {
+            HStack(spacing:6) {
+                Circle().fill(selection.color(in:scheme)).frame(width:9,height:9)
+                Text(selection.title(persian:persian))
+                Image(systemName:"chevron.down").font(.system(size:8,weight:.semibold))
+            }
+        }
+        .accessibilityLabel(title)
+        .accessibilityValue(selection.title(persian:persian))
+        .popover(isPresented:$isOpen,arrowEdge:.bottom) {
+            LazyVGrid(columns:Array(repeating:GridItem(.fixed(60),spacing:6),count:5),spacing:10) {
+                ForEach(CountdownColor.allCases,id:\.self) { choice in
+                    let name = choice.title(persian:persian)
+                    Button {
+                        selection = choice
+                        isOpen = false
+                    } label: {
+                        VStack(spacing:4) {
+                            RoundedRectangle(cornerRadius:6)
+                                .fill(choice.color(in:scheme))
+                                .frame(width:30,height:22)
+                                .overlay {
+                                    if choice == selection {
+                                        Image(systemName:"checkmark")
+                                            .font(.system(size:10,weight:.bold))
+                                            .foregroundStyle(.white).shadow(radius:1)
+                                    }
+                                }
+                            Text(name).font(vaz(10)).multilineTextAlignment(.center)
+                        }.frame(maxWidth:.infinity,minHeight:44)
+                         .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(name)
+                    .accessibilityAddTraits(choice == selection ? .isSelected : [])
+                }
+            }.padding(12)
+        }
+    }
+}
+
 struct Preferences: View {
     @ObservedObject var opt: Options
     @ObservedObject var agenda: Agenda
@@ -489,32 +587,37 @@ struct Preferences: View {
                 if let message = services.errorText { Text(message).foregroundStyle(.secondary) }
             }
         case .calendars:
-            SettingsGroup(opt.t("نوار منو","Menu bar")) {
-                settingsPicker(opt.t("قالب تاریخ","Date format"),selection:$opt.menuBarDateFormat) {
-                    ForEach(MenuBarDateFormat.allCases,id:\.self) { format in
-                        Text(format.title(persian:opt.fa)).tag(format)
-                    }
-                }
-                settingsPicker(opt.t("نشان برنامهٔ امروز","Today’s agenda indicator"),selection:$opt.menuBarAgendaIndicator) {
-                    ForEach(MenuBarAgendaIndicator.allCases,id:\.self) { style in
-                        Text(style.title(persian:opt.fa)).tag(style)
-                    }
-                }
-                Text(opt.t("در حالت نقطه‌های آبی و کهربایی، آبی یعنی امروز رویداد دارید و کهربایی یعنی هنوز کاری برای امروز باقی مانده است. با تکمیل همهٔ کارهای امروز، نقطهٔ کهربایی پنهان می‌شود و با برداشتن تیک یکی از آن‌ها برمی‌گردد.",
-                           "With Blue and amber dots, blue marks today’s events and amber marks unfinished tasks for today. The amber dot disappears when you complete the last task and returns when you uncheck one."))
-                    .font(vaz(12))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal:false,vertical:true)
-                LabeledContent(opt.t("پیش‌نمایش","Preview")) {
-                    HStack(spacing:5 + MenuBarAgendaIndicator.additionalDateSpacing) {
-                        Text(opt.menuBarDate).font(vaz(14,bold:true)).monospacedDigit()
-                        if let icon = opt.menuBarAgendaIndicator.image(for:AgendaIndicatorSummary([
-                            AgendaItem(kind:.event,date:opt.today), AgendaItem(date:opt.today)
-                        ]),persian:opt.fa) {
-                            Image(nsImage:icon).accessibilityHidden(true)
+            TimelineView(.periodic(from:.now,by:15)) { _ in
+                let today = opt.today
+                let primary = opt.primary
+                let indicatorTitle = opt.t("نشان برنامهٔ امروز","Today’s agenda indicator")
+                let sample = AgendaIndicatorSummary([AgendaItem(kind:.event,date:today),AgendaItem(date:today)])
+                SettingsGroup(opt.t("نوار منو","Menu bar")) {
+                    settingsPicker(opt.t("قالب تاریخ","Date format"),selection:$opt.menuBarDateFormat) {
+                        ForEach(MenuBarDateFormat.allCases,id:\.self) { format in
+                            Text(verbatim:format.display(today,primary:primary)).tag(format)
                         }
                     }
-                    .environment(\.layoutDirection,.leftToRight)
+                    LabeledContent(indicatorTitle) {
+                        MenuBarIndicatorPicker(title:indicatorTitle,persian:opt.fa,sample:sample,
+                                               selection:$opt.menuBarAgendaIndicator)
+                            .fixedSize()
+                    }
+                    Text(opt.t("در حالت نقطه‌های آبی و کهربایی، آبی یعنی امروز رویداد دارید و کهربایی یعنی هنوز کاری برای امروز باقی مانده است. با تکمیل همهٔ کارهای امروز، نقطهٔ کهربایی پنهان می‌شود و با برداشتن تیک یکی از آن‌ها برمی‌گردد.",
+                               "With Blue and amber dots, blue marks today’s events and amber marks unfinished tasks for today. The amber dot disappears when you complete the last task and returns when you uncheck one."))
+                        .font(vaz(12))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal:false,vertical:true)
+                    LabeledContent(opt.t("پیش‌نمایش","Preview")) {
+                        HStack(spacing:5 + MenuBarAgendaIndicator.additionalDateSpacing) {
+                            Text(verbatim:opt.menuBarDateFormat.display(today,primary:primary))
+                                .font(vaz(14,bold:true)).monospacedDigit()
+                            if let icon = opt.menuBarAgendaIndicator.image(for:sample,persian:opt.fa) {
+                                Image(nsImage:icon).accessibilityHidden(true)
+                            }
+                        }
+                        .environment(\.layoutDirection,.leftToRight)
+                    }
                 }
             }
             SettingsGroup(opt.t("نمایش تاریخ","Date display")) {
@@ -524,6 +627,10 @@ struct Preferences: View {
                 Toggle(opt.t("نمایش تقویم دوم","Show secondary calendar"),isOn:$opt.secondary)
                 settingsPicker(opt.t("منطقهٔ زمانی","Time zone"),selection:$opt.tehran) {
                     Text(opt.t("منطقهٔ زمانی مک","Follow Mac")).tag(false); Text(opt.t("تهران","Tehran")).tag(true)
+                }
+                let countdownTitle = opt.t("رنگ شمارش معکوس","Countdown color")
+                LabeledContent(countdownTitle) {
+                    CountdownColorPicker(title:countdownTitle,persian:opt.fa,selection:$opt.countdownColor)
                 }
             }
             SettingsGroup(opt.t("تکرار در ماه‌های کوتاه","Shorter months")) {

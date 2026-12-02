@@ -2,6 +2,48 @@
 
 ---
 
+## 0.14.0 (build 38) — 2026-12-02
+
+### Added
+
+- Added 20 selectable countdown colors with labeled swatches in Calendars settings.
+
+### Modified
+
+- The year-progress bar, percentage, and remaining-days label use the selected color. Backups include the color preference.
+
+### Removed
+
+- Removed the fixed blue accent from the countdown row.
+
+## 0.13.3 (build 37) — 2026-12-02
+
+### Added
+
+- Added a live preview of today’s date to each menu-bar date format option.
+
+### Modified
+
+- The date format options and preview follow the selected primary calendar and time zone.
+
+### Removed
+
+- Replaced the generic date format labels with the dates they display.
+
+## 0.13.2 (build 36) — 2026-12-02
+
+### Added
+
+- Added a visual preview to every agenda indicator option in the Settings menu.
+
+### Modified
+
+- The indicator menu follows the interface language for labels and layout direction.
+
+### Removed
+
+- Replaced the text-only indicator options.
+
 ## 0.13.1 (build 35) — 2026-12-01
 
 ### Added
