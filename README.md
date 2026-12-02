@@ -8,7 +8,8 @@ See what’s on today, plan a recurring task, or convert a date without opening 
 
 *Product mockup based on the DalCalendar interface.*
 
-**Version 0.12.3 · build 32**  
+**Version 0.13.1 · build 35**
+
 Requires **macOS 27 or later** on an **Apple silicon Mac**.
 
 [GitHub Releases](https://github.com/mrkheradmand/DalCalendar/releases) · [Release notes](CHANGELOG.md)
@@ -17,7 +18,7 @@ Requires **macOS 27 or later** on an **Apple silicon Mac**.
 
 1. Unzip the release and move **DalCalendar.app** to **Applications**. If you’re updating, quit the running copy first.
 2. Open DalCalendar, then click the date in your menu bar. Click it again or press **Esc** to close the popup. Clicking elsewhere on the desktop leaves the popup open.
-3. Select a day and click **+** to add a task or event. To start with today’s date, right-click the menu-bar date and choose **New Task or Event**. The same menu offers **Convert Date**, **About**, **Settings**, **Check for Updates** when configured, and **Quit**.
+3. Select a day and click **+** to add a task or event. To start with today’s date, right-click the menu-bar date and choose **New Task or Event**. The same menu offers **Convert Date**, **About**, **Settings**, **Check for Updates** when enabled, and **Quit**.
 
 ## Browse dates and see what’s planned
 
@@ -58,4 +59,4 @@ Right-click the menu-bar date and choose **Convert Date**. Enter a date as **yea
 - **Optional Google sync.** In **Settings → Data**, import a Desktop OAuth client JSON file from a Google project with the Calendar or Tasks API enabled. Connect Google Calendar or Google Tasks independently. Choose a destination for new items or set a default. DalCalendar reads the default Google Tasks list and the primary and selected Google calendars, subject to permissions. New Google events go to the primary Google calendar. Read-only calendars stay read-only, and local repeating series stay on your Mac. If both copies change, resolve the conflict in **Settings → Data**.
 - **Back up and restore.** Use **Back Up** to save your agenda and supported preferences to JSON. **Restore** replaces your current local agenda and supported preferences with the backup. Your agenda lives on your Mac, and Google credentials are stored separately in macOS Keychain.
 - **Export.** Export tasks as **CSV** and events as **ICS** from **Settings → Data**.
-- **Updates and version.** **Settings → Updates** offers manual and automatic checks in builds configured with a signed update feed. **About** shows the installed version and credits.
+- **Updates and version.** **Settings → Updates** checks GitHub Releases at launch and daily. Use **Check Now** for a manual check, or turn off **Check for updates** to stop both. Download available updates from **GitHub Releases**. **About** shows the installed version and credits.

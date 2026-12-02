@@ -562,20 +562,32 @@ struct Preferences: View {
                             .font(vaz(12)).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button(opt.t("بررسی…","Check Now"),action:services.check).disabled(!services.configured)
+                    Button(opt.t("بررسی","Check"),action:services.check)
+                        .disabled(!services.updatesEnabled || services.updateStatus == .checking || opt.checkpoint)
                 }
-                Label {
-                    Text(services.configured
-                         ? opt.t("بررسی دستی در دسترس است.","Manual update checks are available.")
-                         : opt.t("منبع به‌روزرسانی تنظیم نشده است.","The update feed is unconfigured."))
-                } icon:{
-                    Image(systemName:services.configured ? "arrow.triangle.2.circlepath" : "info.circle.fill")
-                        .foregroundStyle(services.configured ? Color.accentColor : Color.secondary)
+                VStack(alignment:.leading,spacing:4) {
+                    HStack(spacing:7) {
+                        Text(updateStatusText)
+                        if services.updateStatus == .checking {
+                            ProgressView().controlSize(.small).accessibilityHidden(true)
+                        }
+                    }
+                    if let lastCheck = services.lastUpdateCheck {
+                        let format = Date.FormatStyle(date:.abbreviated,time:.standard,
+                            locale:Locale(identifier:opt.fa ? "fa_IR" : "en_US"))
+                        Text(opt.t("آخرین بررسی","Last check") + "  " + lastCheck.formatted(format))
+                    }
                 }.font(vaz(12)).foregroundStyle(.secondary)
+                Link(opt.t("نسخه‌ها در گیت‌هاب","GitHub Releases"),destination:SystemServices.releasesURL)
             }
-            SettingsGroup(opt.t("به‌روزرسانی خودکار","Automatic updates")) {
-                Toggle(opt.t("بررسی خودکار","Automatically check for updates"),isOn:Binding(get:{services.automatic},set:services.setAutomatic))
-                Toggle(opt.t("دریافت خودکار به‌روزرسانی‌ها","Automatically download and install updates"),isOn:Binding(get:{services.install},set:services.setInstall)).disabled(!services.automatic)
+            SettingsGroup(opt.t("به‌روزرسانی‌ها","Update checks")) {
+                Toggle(opt.t("بررسی به‌روزرسانی‌ها","Check for updates"),isOn:Binding(
+                    get:{services.updatesEnabled},
+                    set:{services.setUpdatesEnabled($0)}))
+                    .disabled(opt.checkpoint)
+                Text(opt.t("هنگام اجرا و روزی یک بار نسخه‌های گیت‌هاب بررسی می‌شوند. برای توقف بررسی‌ها این گزینه را خاموش کنید.",
+                           "Check GitHub for new releases at launch and once a day. Turn this off to stop update checks."))
+                    .font(vaz(12)).foregroundStyle(.secondary)
             }
         case .about:
             SettingsGroup {
@@ -585,7 +597,7 @@ struct Preferences: View {
                 }.padding(.vertical,8)
             }
             SettingsGroup(opt.t("سازنده","Credits")) {
-                LabeledContent(opt.t("توسعه‌دهنده","Developer"),value:"Jalal K.")
+                LabeledContent(opt.t("توسعه‌دهنده","Developer"),value:"J Kheradmand")
                 Text("© 2026 J Kheradmand").foregroundStyle(.secondary)
             }
         }
@@ -593,6 +605,21 @@ struct Preferences: View {
         .labeledContentStyle(SettingsLabelStyle())
         .toggleStyle(SettingsSwitchStyle())
     }
+    private var updateStatusText: String {
+        if opt.checkpoint { return opt.t("بررسی به‌روزرسانی در پیش‌نمایش غیرفعال است.","Update checks are disabled in preview.") }
+        if !services.updatesEnabled { return opt.t("بررسی به‌روزرسانی خاموش است.","Update checks are off.") }
+        switch services.updateStatus {
+        case .idle: return opt.t("آمادهٔ بررسی نسخه‌های گیت‌هاب.","Ready to check GitHub Releases.")
+        case .checking: return opt.t("در حال بررسی گیت‌هاب…","Checking GitHub…")
+        case .available(let version):
+            return opt.t("نسخهٔ \(version) موجود است. آن را از گیت‌هاب دریافت کنید.",
+                         "Version \(version) is available. Download it from GitHub Releases.")
+        case .current: return opt.t("آخرین نسخه نصب است.","You’re up to date.")
+        case .noRelease: return opt.t("نسخهٔ عمومی در گیت‌هاب یافت نشد.","No public release was found on GitHub.")
+        case .failed: return opt.t("بررسی گیت‌هاب ممکن نبود. دوباره تلاش کنید.","Couldn’t check GitHub. Try again.")
+        }
+    }
+
     func settingsIcon(_ size: CGFloat) -> some View {
         let icon = Bundle.main.url(forResource:"DalCalendar",withExtension:"icns").flatMap(NSImage.init(contentsOf:))
         return Image(nsImage:icon ?? NSImage(named:NSImage.applicationIconName) ?? NSImage())

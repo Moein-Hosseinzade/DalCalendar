@@ -105,6 +105,18 @@ import Foundation
         precondition(regionalHolidays(CivilDay(2026,11,26),regions:regions).map(\.region) == ["US"])
         a.remove(task)
         precondition(a.items == [event])
+        func update(_ tag: String, code: Int = 200) -> GitHubUpdateStatus {
+            GitHubUpdateStatus.result(data:Data(#"{"tag_name":"\#(tag)"}"#.utf8),
+                                      statusCode:code,installedVersion:"0.12.4")
+        }
+        precondition(update("v0.13.0") == .available("0.13.0"))
+        precondition(update("v0.12.10") == .available("0.12.10"))
+        precondition(update("v0.12.4") == .current)
+        precondition(update("v0.12.3") == .current)
+        precondition(update("v0.13.0-beta.1") == .failed)
+        precondition(update("v0.13.0",code:404) == .noRelease)
+        precondition(update("v0.13.0",code:403) == .failed)
+        print("GitHub update status and version comparison checks passed.")
         print("Local agenda, migration, backup, menu-bar indicators, ICS, and holiday checks passed.")
     }
 }

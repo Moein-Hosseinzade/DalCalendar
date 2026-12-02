@@ -1,56 +1,93 @@
 import SwiftUI
 import ServiceManagement
-#if DAL_SPARKLE
-import Sparkle
-#endif
-import UserNotifications
+
+enum GitHubUpdateStatus: Equatable {
+    case idle, checking, available(String), current, noRelease, failed
+
+    private struct Release: Decodable {
+        let tag_name: String
+    }
+
+    static func result(data: Data, statusCode: Int, installedVersion: String) -> Self {
+        if statusCode == 404 { return .noRelease }
+        guard statusCode == 200,
+              let release = try? JSONDecoder().decode(Release.self,from:data),
+              release.tag_name.hasPrefix("v"),
+              let remote = versionParts(String(release.tag_name.dropFirst())),
+              let installed = versionParts(installedVersion) else { return .failed }
+        return installed.lexicographicallyPrecedes(remote)
+            ? .available(String(release.tag_name.dropFirst())) : .current
+    }
+
+    private static func versionParts(_ version: String) -> [Int]? {
+        let parts = version.split(separator:".",omittingEmptySubsequences:false)
+        guard parts.count == 3 else { return nil }
+        let numbers = parts.compactMap { part -> Int? in
+            guard let number = Int(part), number >= 0, String(number) == part else { return nil }
+            return number
+        }
+        return numbers.count == 3 ? numbers : nil
+    }
+}
 
 @MainActor final class SystemServices: ObservableObject {
     static let shared = SystemServices()
-    #if DAL_SPARKLE
-    private var controller: SPUStandardUpdaterController?
-    #endif
+    static let releasesURL = URL(string:"https://github.com/mrkheradmand/DalCalendar/releases")!
+    private static let latestReleaseURL = URL(string:"https://api.github.com/repos/mrkheradmand/DalCalendar/releases/latest")!
+    private static let updatePreference = "SUEnableAutomaticChecks"
+
     @Published var loginStatus = SMAppService.mainApp.status
     @Published var errorText: String?
-    @Published var automatic: Bool = UserDefaults.standard.object(forKey:"SUEnableAutomaticChecks") as? Bool ?? true
-    @Published var install: Bool = UserDefaults.standard.bool(forKey:"SUAutomaticallyUpdate")
-    var configured: Bool {
-        #if DAL_SPARKLE
-        return controller != nil
-        #else
-        return false
-        #endif
-    }
+    @Published private(set) var updatesEnabled = UserDefaults.standard.object(forKey:updatePreference) as? Bool ?? true
+    @Published private(set) var updateStatus: GitHubUpdateStatus = .idle
+    @Published private(set) var lastUpdateCheck: Date?
+    private var updateTimer: Timer?
+    private var updateTask: Task<Void,Never>?
+
     func start() {
-        #if DAL_SPARKLE
-        guard controller == nil, let raw = Bundle.main.object(forInfoDictionaryKey:"SUFeedURL") as? String,
-              URL(string:raw)?.scheme == "https",
-              let key = Bundle.main.object(forInfoDictionaryKey:"SUPublicEDKey") as? String,
-              Data(base64Encoded:key)?.count == 32 else { return }
-        controller = SPUStandardUpdaterController(startingUpdater:true,updaterDelegate:nil,userDriverDelegate:nil)
-        automatic = controller?.updater.automaticallyChecksForUpdates ?? automatic
-        install = controller?.updater.automaticallyDownloadsUpdates ?? install
-        #endif
+        guard updatesEnabled, updateTimer == nil else { return }
+        check()
+        updateTimer = Timer.scheduledTimer(withTimeInterval:86400,repeats:true) { [weak self] _ in
+            Task { @MainActor in self?.check() }
+        }
     }
+
     func check() {
-        #if DAL_SPARKLE
-        controller?.checkForUpdates(nil)
-        #endif
+        guard updatesEnabled, updateTask == nil else { return }
+        updateStatus = .checking
+        updateTask = Task {
+            let result: GitHubUpdateStatus
+            do {
+                var request = URLRequest(url:Self.latestReleaseURL,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:15)
+                request.setValue("application/vnd.github+json",forHTTPHeaderField:"Accept")
+                let (data,response) = try await URLSession.shared.data(for:request)
+                result = GitHubUpdateStatus.result(data:data,statusCode:(response as? HTTPURLResponse)?.statusCode ?? 0,
+                                                   installedVersion:shortVersion)
+            } catch {
+                result = .failed
+            }
+            guard !Task.isCancelled else { return }
+            updateTask = nil
+            lastUpdateCheck = Date()
+            updateStatus = result
+        }
     }
-    func setAutomatic(_ value: Bool) {
-        automatic = value
-        UserDefaults.standard.set(value,forKey:"SUEnableAutomaticChecks")
-        #if DAL_SPARKLE
-        controller?.updater.automaticallyChecksForUpdates = value
-        #endif
+
+    func setUpdatesEnabled(_ enabled: Bool) {
+        updatesEnabled = enabled
+        UserDefaults.standard.set(enabled,forKey:Self.updatePreference)
+        if enabled {
+            start()
+        } else {
+            updateTimer?.invalidate()
+            updateTimer = nil
+            updateTask?.cancel()
+            updateTask = nil
+            updateStatus = .idle
+            lastUpdateCheck = nil
+        }
     }
-    func setInstall(_ value: Bool) {
-        install = value
-        UserDefaults.standard.set(value,forKey:"SUAutomaticallyUpdate")
-        #if DAL_SPARKLE
-        controller?.updater.automaticallyDownloadsUpdates = value
-        #endif
-    }
+
     func login(_ enable: Bool) {
         do {
             if enable { try SMAppService.mainApp.register() }
@@ -58,8 +95,12 @@ import UserNotifications
         } catch { errorText = error.localizedDescription }
         loginStatus = SMAppService.mainApp.status
     }
+
+    private var shortVersion: String {
+        Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "—"
+    }
+
     var version: String {
-        let info = Bundle.main.infoDictionary ?? [:]
-        return "\(info["CFBundleShortVersionString"] ?? "—") (\(info["CFBundleVersion"] ?? "—"))"
+        "\(shortVersion) (\(Bundle.main.object(forInfoDictionaryKey:"CFBundleVersion") ?? "—"))"
     }
 }

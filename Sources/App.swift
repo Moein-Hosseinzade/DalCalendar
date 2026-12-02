@@ -105,7 +105,14 @@ import CoreText
         menu.addItem(.separator())
         add(options.t("درباره","About"),#selector(showAbout))
         add(options.t("تنظیمات","Settings"),#selector(showSettings),key:",")
-        add(options.t("بررسی به‌روزرسانی","Check for Updates"),#selector(checkUpdates),enabled:SystemServices.shared.configured)
+        let updates = SystemServices.shared
+        let updateTitle: String
+        if case .available = updates.updateStatus {
+            updateTitle = options.t("نسخهٔ جدید موجود است","Update Available")
+        } else {
+            updateTitle = options.t("بررسی به‌روزرسانی","Check for Updates")
+        }
+        add(updateTitle,#selector(checkUpdates),enabled:updates.updatesEnabled && !checkpoint)
         menu.addItem(.separator())
         add(options.t("خروج","Quit"),#selector(quit),key:"q")
 
@@ -117,7 +124,10 @@ import CoreText
     @objc private func convertToday() { openConverter(options.today) }
     @objc private func showAbout() { openSettings(.about) }
     @objc private func showSettings() { openSettings(.general) }
-    @objc private func checkUpdates() { SystemServices.shared.check() }
+    @objc private func checkUpdates() {
+        openSettings(.updates)
+        SystemServices.shared.check()
+    }
     @objc private func quit() { NSApp.terminate(nil) }
 
     @objc func toggle() {

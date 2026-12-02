@@ -5,13 +5,11 @@
 <key>CFBundleName</key><string>DalCalendar</string>
 <key>CFBundleExecutable</key><string>DalCalendar</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>32</string>
-<key>CFBundleShortVersionString</key><string>0.12.3</string>
+<key>CFBundleVersion</key><string>35</string>
+<key>CFBundleShortVersionString</key><string>0.13.1</string>
 <key>LSMinimumSystemVersion</key><string>27.0</string>
 <key>LSUIElement</key><true/>
 <key>CFBundleDisplayName</key><string>DalCalendar</string>
 <key>NSHumanReadableCopyright</key><string>© 2026 J Kheradmand</string>
-<key>SUEnableAutomaticChecks</key><true/>
-<key>SUAllowsAutomaticUpdates</key><true/>
 <key>CFBundleIconFile</key><string>DalCalendar</string>
 </dict></plist>

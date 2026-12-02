@@ -2,6 +2,49 @@
 
 ---
 
+## 0.13.1 (build 35) — 2026-12-01
+
+### Added
+
+- Added a progress indicator and a last-check timestamp to Updates settings.
+
+### Modified
+
+- Renamed the update button to Check in English and بررسی in Persian.
+- Update checks request current release information from GitHub.
+
+### Removed
+
+- Removed the ellipsis from the Persian update button.
+
+## 0.13.0 (build 34) — 2026-12-01
+
+### Added
+
+- Added update checks against GitHub Releases with a direct link to download updates.
+
+### Modified
+
+- The Updates settings switch controls both scheduled and manual checks.
+
+### Removed
+
+- Removed the dependency on a separately configured Sparkle update feed.
+
+## 0.12.4 (build 33) — 2026-12-01
+
+### Added
+
+- No additions.
+
+### Modified
+
+- Updated the developer credit in About to J Kheradmand.
+
+### Removed
+
+- No removals.
+
 ## 0.12.3 (build 32) — 2026-12-01
 
 ### Added
