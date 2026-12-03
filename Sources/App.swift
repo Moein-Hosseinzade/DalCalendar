@@ -147,7 +147,7 @@ import CoreText
         if popover.isVisible { popover.dismiss(); return }
         guard let button = status.button else { return }
         popover.present(at:button,keepOpen:options.keepPopupOpen) { limit in
-            CalendarPanel(options,agenda,limit:limit,initialDay:nextSelection,about:{ self.openSettings(.about) },convert:openConverter,prefs:{ self.openSettings(.general) },edit:openEditor)
+            CalendarPanel(options,agenda,limit:limit,initialDay:nextSelection,about:{ self.openSettings(.about) },updates:{ self.openSettings(.updates) },convert:openConverter,prefs:{ self.openSettings(.general) },edit:openEditor)
         }
         nextSelection = nil
     }

@@ -2,6 +2,20 @@
 
 ---
 
+## 0.15.4 (build 43) — 2026-12-03
+
+### Added
+
+- Added an update-available icon button (accent download badge with a red notification dot) on the left side of the calendar popup header whenever a newer release is available, opening **Settings → Updates** on click.
+
+### Modified
+
+- No modifications.
+
+### Removed
+
+- No removals.
+
 ## 0.15.3 (build 42) — 2026-12-03
 
 ### Added

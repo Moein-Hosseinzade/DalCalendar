@@ -8,7 +8,9 @@ struct CalendarPanel: View {
     @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var opt: Options
     @ObservedObject var agenda: Agenda
+    @ObservedObject private var services = SystemServices.shared
     var about: () -> Void
+    var updates: () -> Void
     var convert: (CivilDay) -> Void
     var prefs: () -> Void
     var edit: (AgendaItem) -> Void
@@ -16,8 +18,8 @@ struct CalendarPanel: View {
     @State var selected: CivilDay
     @State private var overdueOpen = false
     let heightLimit: CGFloat
-    init(_ options: Options, _ store: Agenda, limit: CGFloat, initialDay: CivilDay? = nil, about: @escaping () -> Void = {}, convert: @escaping (CivilDay) -> Void = {_ in}, prefs: @escaping () -> Void, edit: @escaping (AgendaItem) -> Void) {
-        self.about = about; self.convert = convert
+    init(_ options: Options, _ store: Agenda, limit: CGFloat, initialDay: CivilDay? = nil, about: @escaping () -> Void = {}, updates: @escaping () -> Void = {}, convert: @escaping (CivilDay) -> Void = {_ in}, prefs: @escaping () -> Void, edit: @escaping (AgendaItem) -> Void) {
+        self.about = about; self.updates = updates; self.convert = convert
         opt = options; agenda = store; self.prefs = prefs; self.edit = edit
         heightLimit = limit
         _today = State(initialValue:options.today); _selected = State(initialValue:initialDay ?? options.today)
@@ -64,30 +66,59 @@ struct CalendarPanel: View {
         if selected == today { selected = opt.today }
         today = opt.today
     }
+    private var availableUpdate: String? {
+        guard !opt.checkpoint, services.updatesEnabled,
+              case .available(let version) = services.updateStatus else { return nil }
+        return version
+    }
     var header: some View {
         let date = today.todayLabel(primary,locale:Locale(identifier:opt.fa ? "fa_IR" : "en_US"))
-        return ZStack(alignment:.trailing) {
+        return ZStack {
             Button { selected = today } label:{
                 Text(opt.fa ? "امروز: " + date : "Today · " + date)
-                    .font(vaz(15)).frame(maxWidth:.infinity)
+                    .font(vaz(15)).lineLimit(1).padding(.horizontal,40).frame(maxWidth:.infinity)
             }.buttonStyle(.plain).help(opt.t("بازگشت به امروز","Return to today"))
-            Menu {
-                Button(opt.t("تبدیل تاریخ","Convert Date…")) { convert(selected) }
-                Divider()
-                Button(opt.t("درباره","About"),action:about)
-                Button(opt.t("تنظیمات","Settings"),action:prefs).keyboardShortcut(",")
-                Divider()
-                Button(opt.t("خروج","Quit DalCalendar")) { NSApp.terminate(nil) }.keyboardShortcut("q")
-            } label:{
-                Image(systemName:"slider.horizontal.3")
-                    .font(.system(size:13,weight:.semibold))
-                    .frame(width:26,height:26)
-                    .background(.primary.opacity(0.06),in:RoundedRectangle(cornerRadius:8))
-                    .frame(width:32,height:32)
-                    .contentShape(Rectangle())
-            }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().padding(.trailing,5)
-             .accessibilityLabel(opt.t("منوی تقویم","Calendar menu"))
-
+            HStack(spacing:0) {
+                if let version = availableUpdate {
+                    Button(action:updates) {
+                        Image(systemName:"arrow.down.circle.fill")
+                            .font(.system(size:13.5,weight:.semibold))
+                            .foregroundStyle(Color.accentColor)
+                            .frame(width:26,height:26)
+                            .background(Color.accentColor.opacity(0.13),in:RoundedRectangle(cornerRadius:8))
+                            .overlay(alignment:.topTrailing) {
+                                Circle()
+                                    .fill(Color.red)
+                                    .frame(width:7,height:7)
+                                    .overlay(Circle().stroke(colorScheme == .dark ? Color(white:0.14) : Color.white,lineWidth:1.2))
+                                    .offset(x:2,y:-2)
+                            }
+                            .frame(width:32,height:32)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.leading,5)
+                    .help(opt.t("نسخهٔ \(version) موجود است","Version \(version) is available"))
+                    .accessibilityLabel(opt.t("نسخهٔ جدید \(version) موجود است","Update available: version \(version)"))
+                }
+                Spacer()
+                Menu {
+                    Button(opt.t("تبدیل تاریخ","Convert Date…")) { convert(selected) }
+                    Divider()
+                    Button(opt.t("درباره","About"),action:about)
+                    Button(opt.t("تنظیمات","Settings"),action:prefs).keyboardShortcut(",")
+                    Divider()
+                    Button(opt.t("خروج","Quit DalCalendar")) { NSApp.terminate(nil) }.keyboardShortcut("q")
+                } label:{
+                    Image(systemName:"slider.horizontal.3")
+                        .font(.system(size:13,weight:.semibold))
+                        .frame(width:26,height:26)
+                        .background(.primary.opacity(0.06),in:RoundedRectangle(cornerRadius:8))
+                        .frame(width:32,height:32)
+                        .contentShape(Rectangle())
+                }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().padding(.trailing,5)
+                 .accessibilityLabel(opt.t("منوی تقویم","Calendar menu"))
+            }
         }.environment(\.layoutDirection,.leftToRight).frame(height:43)
     }
     var progress: some View {
