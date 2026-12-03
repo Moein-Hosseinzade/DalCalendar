@@ -29,7 +29,6 @@ jobs:
       - name: Check out release source
         uses: actions/checkout@v6
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && (inputs.tag || github.ref) || github.ref }}
           persist-credentials: false
 
       - name: Validate release metadata
