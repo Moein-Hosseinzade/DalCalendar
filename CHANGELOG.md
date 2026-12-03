@@ -2,6 +2,21 @@
 
 ---
 
+## 0.15.6 (build 45) — 2026-12-03
+
+### Added
+
+- Added a **Don’t show again until the next update** checkbox to the update popup, persisting the skipped version until a newer release is published.
+- Added a **View Release Notes** link in the update popup that opens a dedicated Release Notes window displaying the GitHub release notes with an **Open on GitHub** link.
+
+### Modified
+
+- Extended GitHub release parsing in `SystemServices` to capture release notes (`body`) and direct release URL (`html_url`).
+
+### Removed
+
+- No removals.
+
 ## 0.15.5 (build 44) — 2026-12-03
 
 ### Added

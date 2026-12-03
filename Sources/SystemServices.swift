@@ -1,11 +1,19 @@
 import SwiftUI
 import ServiceManagement
 
+struct GitHubReleaseInfo: Equatable {
+    let version: String
+    let notes: String
+    let url: URL
+}
+
 enum GitHubUpdateStatus: Equatable {
     case idle, checking, available(String), current, noRelease, failed
 
     private struct Release: Decodable {
         let tag_name: String
+        let body: String?
+        let html_url: String?
     }
 
     static func result(data: Data, statusCode: Int, installedVersion: String) -> Self {
@@ -17,6 +25,17 @@ enum GitHubUpdateStatus: Equatable {
               let installed = versionParts(installedVersion) else { return .failed }
         return installed.lexicographicallyPrecedes(remote)
             ? .available(String(release.tag_name.dropFirst())) : .current
+    }
+
+    static func releaseInfo(data: Data, statusCode: Int) -> GitHubReleaseInfo? {
+        guard statusCode == 200,
+              let release = try? JSONDecoder().decode(Release.self,from:data),
+              release.tag_name.hasPrefix("v") else { return nil }
+        let version = String(release.tag_name.dropFirst())
+        guard versionParts(version) != nil else { return nil }
+        let notes = release.body?.trimmingCharacters(in:.whitespacesAndNewlines) ?? ""
+        let url = release.html_url.flatMap(URL.init(string:)) ?? SystemServices.releasesURL
+        return GitHubReleaseInfo(version:version,notes:notes,url:url)
     }
 
     private static func versionParts(_ version: String) -> [Int]? {
@@ -32,23 +51,44 @@ enum GitHubUpdateStatus: Equatable {
 
 @MainActor final class SystemServices: ObservableObject {
     static let shared = SystemServices()
-    static let releasesURL = URL(string:"https://github.com/mrkheradmand/DalCalendar/releases")!
+    nonisolated static let releasesURL = URL(string:"https://github.com/mrkheradmand/DalCalendar/releases")!
     private static let latestReleaseURL = URL(string:"https://api.github.com/repos/mrkheradmand/DalCalendar/releases/latest")!
     private static let updatePreference = "SUEnableAutomaticChecks"
+    private static let skippedPromptVersionKey = "skippedUpdatePromptVersion"
 
     @Published var loginStatus = SMAppService.mainApp.status
     @Published var errorText: String?
     @Published private(set) var updatesEnabled = UserDefaults.standard.object(forKey:updatePreference) as? Bool ?? true
     @Published private(set) var updateStatus: GitHubUpdateStatus = .idle
     @Published private(set) var lastUpdateCheck: Date?
+    @Published private(set) var latestReleaseNotes = ""
+    @Published private(set) var latestReleaseURL = SystemServices.releasesURL
     var onUpdateAvailable: ((String) -> Void)?
     private var lastPromptedVersion: String?
     private var updateTimer: Timer?
     private var updateTask: Task<Void,Never>?
 
-    static func shouldPrompt(for status: GitHubUpdateStatus, manual: Bool, lastPromptedVersion: String?) -> String? {
+    var skippedPromptVersion: String? {
+        UserDefaults.standard.string(forKey:Self.skippedPromptVersionKey)
+    }
+
+    func setPromptSkipped(_ skipped: Bool, for version: String) {
+        if skipped {
+            UserDefaults.standard.set(version,forKey:Self.skippedPromptVersionKey)
+        } else if skippedPromptVersion == version {
+            UserDefaults.standard.removeObject(forKey:Self.skippedPromptVersionKey)
+        }
+    }
+
+    static func shouldPrompt(
+        for status: GitHubUpdateStatus,
+        manual: Bool,
+        lastPromptedVersion: String?,
+        skippedVersion: String? = nil
+    ) -> String? {
         guard case .available(let version) = status else { return nil }
-        return manual || lastPromptedVersion != version ? version : nil
+        if manual { return version }
+        return (skippedVersion == version || lastPromptedVersion == version) ? nil : version
     }
 
     func start() {
@@ -64,20 +104,28 @@ enum GitHubUpdateStatus: Equatable {
         updateStatus = .checking
         updateTask = Task {
             let result: GitHubUpdateStatus
+            var info: GitHubReleaseInfo?
             do {
                 var request = URLRequest(url:Self.latestReleaseURL,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:15)
                 request.setValue("application/vnd.github+json",forHTTPHeaderField:"Accept")
                 let (data,response) = try await URLSession.shared.data(for:request)
-                result = GitHubUpdateStatus.result(data:data,statusCode:(response as? HTTPURLResponse)?.statusCode ?? 0,
-                                                   installedVersion:shortVersion)
+                let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+                result = GitHubUpdateStatus.result(data:data,statusCode:code,installedVersion:shortVersion)
+                info = GitHubUpdateStatus.releaseInfo(data:data,statusCode:code)
             } catch {
                 result = .failed
             }
             guard !Task.isCancelled else { return }
             updateTask = nil
             lastUpdateCheck = Date()
+            if let info {
+                latestReleaseNotes = info.notes
+                latestReleaseURL = info.url
+            }
             updateStatus = result
-            if let version = Self.shouldPrompt(for:result,manual:manual,lastPromptedVersion:lastPromptedVersion) {
+            if let version = Self.shouldPrompt(for:result,manual:manual,
+                                               lastPromptedVersion:lastPromptedVersion,
+                                               skippedVersion:skippedPromptVersion) {
                 lastPromptedVersion = version
                 onUpdateAvailable?(version)
             }

@@ -10,6 +10,7 @@ import CoreText
     private let popover = MenuPopup()
     private var settingsWindow: NSWindow?
     private var updateWindow: NSWindow?
+    private var releaseNotesWindow: NSWindow?
     private var converter: NSWindow?
     private var editor: NSWindow?
     private let reminders = AgendaReminders.shared
@@ -167,22 +168,51 @@ import CoreText
     func showUpdateAvailable(_ version: String) {
         guard !checkpoint else { return }
         updateWindow?.close()
-        let window = fittedWindow(title:options.t("به‌روزرسانی DalCalendar","DalCalendar Update"),width:380)
+        let window = fittedWindow(title:options.t("به‌روزرسانی DalCalendar","DalCalendar Update"),width:390)
         window.level = .floating
         updateWindow = window
+        let services = SystemServices.shared
         let view = UpdateAvailablePrompt(
             opt:options,
             availableVersion:version,
-            installedVersion:SystemServices.shared.shortVersion,
+            installedVersion:services.shortVersion,
+            initiallySkipped:services.skippedPromptVersion == version,
             onSize:sizeHandler(for:window,centerOnActiveScreen:true),
+            onToggleSkip:{ skipped in
+                SystemServices.shared.setPromptSkipped(skipped,for:version)
+            },
+            onOpenReleaseNotes:{ [weak self] in
+                self?.showReleaseNotes(version:version)
+            },
             onDownload:{ [weak self] in
-                NSWorkspace.shared.open(SystemServices.releasesURL)
+                NSWorkspace.shared.open(SystemServices.shared.latestReleaseURL)
                 self?.updateWindow?.close()
                 self?.updateWindow = nil
             },
             onLater:{ [weak self] in
                 self?.updateWindow?.close()
                 self?.updateWindow = nil
+            }
+        )
+        host(view,in:window)
+    }
+
+    func showReleaseNotes(version: String) {
+        guard !checkpoint else { return }
+        releaseNotesWindow?.close()
+        let window = fittedWindow(title:options.t("یادداشت‌های انتشار · \(version)","Release Notes · v\(version)"),width:460)
+        window.level = .floating
+        releaseNotesWindow = window
+        let services = SystemServices.shared
+        let view = ReleaseNotesWindow(
+            opt:options,
+            version:version,
+            notes:services.latestReleaseNotes,
+            releaseURL:services.latestReleaseURL,
+            onSize:sizeHandler(for:window,centerOnActiveScreen:true),
+            onClose:{ [weak self] in
+                self?.releaseNotesWindow?.close()
+                self?.releaseNotesWindow = nil
             }
         )
         host(view,in:window)

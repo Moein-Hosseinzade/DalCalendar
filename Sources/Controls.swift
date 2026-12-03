@@ -899,12 +899,37 @@ struct UpdateAvailablePrompt: View {
     @ObservedObject var opt: Options
     let availableVersion: String
     let installedVersion: String
+    @State private var dontShowAgain: Bool
     let onSize: (CGSize, Bool) -> Void
+    let onToggleSkip: (Bool) -> Void
+    let onOpenReleaseNotes: () -> Void
     let onDownload: () -> Void
     let onLater: () -> Void
 
+    init(
+        opt: Options,
+        availableVersion: String,
+        installedVersion: String,
+        initiallySkipped: Bool,
+        onSize: @escaping (CGSize, Bool) -> Void,
+        onToggleSkip: @escaping (Bool) -> Void,
+        onOpenReleaseNotes: @escaping () -> Void,
+        onDownload: @escaping () -> Void,
+        onLater: @escaping () -> Void
+    ) {
+        self.opt = opt
+        self.availableVersion = availableVersion
+        self.installedVersion = installedVersion
+        _dontShowAgain = State(initialValue:initiallySkipped)
+        self.onSize = onSize
+        self.onToggleSkip = onToggleSkip
+        self.onOpenReleaseNotes = onOpenReleaseNotes
+        self.onDownload = onDownload
+        self.onLater = onLater
+    }
+
     var body: some View {
-        FittedWindow(width:380,bodyLimit:320,spacing:14,inset:20,onSize:onSize) {
+        FittedWindow(width:390,bodyLimit:360,spacing:14,inset:20,onSize:onSize) {
             HStack(spacing:12) {
                 appIcon
                     .overlay(alignment:.topTrailing) {
@@ -923,13 +948,41 @@ struct UpdateAvailablePrompt: View {
                 Spacer(minLength:0)
             }
         } fields: {
-            Text(opt.t(
-                "نسخهٔ \(availableVersion) از DalCalendar منتشر شده است. نسخهٔ نصب‌شدهٔ شما \(installedVersion) است. می‌توانید نسخهٔ جدید را از گیت‌هاب دریافت کنید.",
-                "DalCalendar \(availableVersion) is now available. You currently have \(installedVersion) installed. Download the latest release from GitHub."
-            ))
-            .font(vaz(13))
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal:false,vertical:true)
+            VStack(alignment:.leading,spacing:12) {
+                VStack(alignment:.leading,spacing:8) {
+                    Text(opt.t(
+                        "نسخهٔ \(availableVersion) از DalCalendar منتشر شده است. نسخهٔ نصب‌شدهٔ شما \(installedVersion) است.",
+                        "DalCalendar \(availableVersion) is now available. You currently have \(installedVersion) installed."
+                    ))
+                    .font(vaz(13))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal:false,vertical:true)
+                    .frame(maxWidth:.infinity,alignment:.leading)
+
+                    Button(action:onOpenReleaseNotes) {
+                        HStack(spacing:5) {
+                            Image(systemName:"doc.text")
+                                .font(.system(size:11.5,weight:.semibold))
+                            Text(opt.t("مشاهدهٔ یادداشت‌های انتشار","View Release Notes"))
+                                .font(vaz(12.5,bold:true))
+                            Image(systemName:"arrow.up.forward.square")
+                                .font(.system(size:11,weight:.semibold))
+                        }
+                        .foregroundStyle(Color.accentColor)
+                    }
+                    .buttonStyle(.plain)
+                    .onHover { hovering in
+                        if hovering { NSCursor.pointingHand.push() } else { NSCursor.pop() }
+                    }
+                }
+
+                Divider().opacity(0.5)
+
+                Toggle(opt.t("تا نسخهٔ بعدی این پنجره را نشان نده","Don’t show again until the next update"),isOn:$dontShowAgain)
+                    .toggleStyle(.checkbox)
+                    .font(vaz(12))
+                    .onChange(of:dontShowAgain) { _, skipped in onToggleSkip(skipped) }
+            }
             .frame(maxWidth:.infinity,alignment:.leading)
         } footer: {
             HStack(spacing:8) {
@@ -950,5 +1003,127 @@ struct UpdateAvailablePrompt: View {
         let icon = Bundle.main.url(forResource:"DalCalendar",withExtension:"icns").flatMap(NSImage.init(contentsOf:))
         return Image(nsImage:icon ?? NSImage(named:NSImage.applicationIconName) ?? NSImage())
             .resizable().scaledToFit().frame(width:48,height:48).accessibilityHidden(true)
+    }
+}
+
+struct ReleaseNotesWindow: View {
+    @ObservedObject var opt: Options
+    let version: String
+    let notes: String
+    let releaseURL: URL
+    let onSize: (CGSize, Bool) -> Void
+    let onClose: () -> Void
+
+    private enum NoteLine: Identifiable {
+        case title(Int, String)
+        case heading(Int, String)
+        case bullet(Int, String)
+        case paragraph(Int, String)
+
+        var id: Int {
+            switch self {
+            case .title(let i,_), .heading(let i,_), .bullet(let i,_), .paragraph(let i,_): return i
+            }
+        }
+    }
+
+    private var parsedLines: [NoteLine] {
+        var result: [NoteLine] = []
+        for (index, raw) in notes.components(separatedBy:.newlines).enumerated() {
+            let trimmed = raw.trimmingCharacters(in:.whitespaces)
+            guard !trimmed.isEmpty, trimmed != "---" else { continue }
+            if trimmed.hasPrefix("### ") {
+                result.append(.heading(index,String(trimmed.dropFirst(4))))
+            } else if trimmed.hasPrefix("## ") {
+                result.append(.title(index,String(trimmed.dropFirst(3))))
+            } else if trimmed.hasPrefix("# ") {
+                result.append(.title(index,String(trimmed.dropFirst(2))))
+            } else if trimmed.hasPrefix("- ") || trimmed.hasPrefix("* ") {
+                result.append(.bullet(index,String(trimmed.dropFirst(2))))
+            } else {
+                result.append(.paragraph(index,trimmed))
+            }
+        }
+        return result
+    }
+
+    private func formatted(_ text: String) -> Text {
+        if let attr = try? AttributedString(markdown:text,options:.init(interpretedSyntax:.inlineOnlyPreservingWhitespace)) {
+            return Text(attr)
+        }
+        return Text(text)
+    }
+
+    var body: some View {
+        FittedWindow(width:460,bodyLimit:420,spacing:14,inset:20,onSize:onSize) {
+            HStack {
+                Text(opt.t("یادداشت‌های انتشار · نسخهٔ \(version)","Release Notes · v\(version)"))
+                    .font(vaz(16,bold:true))
+                Spacer()
+            }
+        } fields: {
+            VStack(alignment:.leading,spacing:10) {
+                if parsedLines.isEmpty {
+                    Text(opt.t("یادداشت انتشار برای این نسخه ثبت نشده است.",
+                               "No release notes were provided for this release."))
+                        .font(vaz(13)).foregroundStyle(.secondary)
+                } else {
+                    ForEach(parsedLines) { line in
+                        switch line {
+                        case .title(_, let text):
+                            formatted(text)
+                                .font(vaz(14.5,bold:true))
+                                .padding(.top,2)
+                        case .heading(_, let text):
+                            formatted(text)
+                                .font(vaz(13,bold:true))
+                                .padding(.top,4)
+                        case .bullet(_, let text):
+                            HStack(alignment:.firstTextBaseline,spacing:6) {
+                                Text("•").font(vaz(13,bold:true)).foregroundStyle(.secondary)
+                                formatted(text)
+                                    .font(vaz(12.5))
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal:false,vertical:true)
+                            }
+                        case .paragraph(_, let text):
+                            formatted(text)
+                                .font(vaz(12.5))
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal:false,vertical:true)
+                        }
+                    }
+                }
+            }
+            .padding(14)
+            .frame(maxWidth:.infinity,alignment:.leading)
+            .background(.primary.opacity(0.045),in:RoundedRectangle(cornerRadius:12))
+            .overlay { RoundedRectangle(cornerRadius:12).strokeBorder(.primary.opacity(0.06)) }
+            .environment(\.layoutDirection,.leftToRight)
+        } footer: {
+            HStack {
+                Button {
+                    NSWorkspace.shared.open(releaseURL)
+                } label: {
+                    HStack(spacing:5) {
+                        Text(opt.t("مشاهده در گیت‌هاب","Open on GitHub"))
+                            .font(vaz(12.5,bold:true))
+                        Image(systemName:"arrow.up.right.square")
+                            .font(.system(size:11.5,weight:.semibold))
+                    }
+                    .foregroundStyle(Color.accentColor)
+                }
+                .buttonStyle(.plain)
+                .onHover { hovering in
+                    if hovering { NSCursor.pointingHand.push() } else { NSCursor.pop() }
+                }
+                Spacer()
+                Button(opt.t("بستن","Close"),action:onClose)
+                    .keyboardShortcut(.cancelAction)
+            }
+        }
+        .background(Color(nsColor:.windowBackgroundColor))
+        .font(vaz(13))
+        .environment(\.layoutDirection,opt.fa ? .rightToLeft : .leftToRight)
     }
 }
