@@ -464,6 +464,12 @@ final class AppleCalendarSync: ObservableObject {
         !hiddenCalendarIDs.contains(id)
     }
 
+    func needsReauthorization(for kind: ItemKind) -> Bool {
+        kind == .event
+            ? (calendarsEnabled && calendarsAccess == .notDetermined)
+            : (remindersEnabled && remindersAccess == .notDetermined)
+    }
+
     func setCalendarVisible(_ id: String, visible: Bool) {
         if visible { hiddenCalendarIDs.remove(id) } else { hiddenCalendarIDs.insert(id) }
         defaults.set(Array(hiddenCalendarIDs).sorted(), forKey:Self.hiddenCalendarsKey)
@@ -714,6 +720,19 @@ struct AppleCalendarPreferences: View {
             ))
             .font(vaz(12)).foregroundStyle(.secondary)
 
+            if sync.needsReauthorization(for:.event) {
+                HStack(spacing:10) {
+                    Text(opt.t("پس از به‌روزرسانی برنامه، دسترسی به تقویم باید دوباره تأیید شود.",
+                               "Calendar permission needs to be re-authorized after an update."))
+                        .font(vaz(12)).foregroundStyle(.secondary)
+                    Spacer()
+                    Button(opt.t("تأیید مجدد دسترسی","Re-authorize")) {
+                        Task { await sync.setCalendarsEnabled(true) }
+                    }
+                    .disabled(sync.busy)
+                }
+            }
+
             if sync.calendarsAccess == .denied {
                 HStack(spacing:10) {
                     Text(opt.t("دسترسی به تقویم در تنظیمات سیستم بسته است.",
@@ -749,6 +768,19 @@ struct AppleCalendarPreferences: View {
                 set: { value in Task { await sync.setRemindersEnabled(value) } }
             ))
             .disabled(sync.busy)
+
+            if sync.needsReauthorization(for:.task) {
+                HStack(spacing:10) {
+                    Text(opt.t("پس از به‌روزرسانی برنامه، دسترسی به یادآورها باید دوباره تأیید شود.",
+                               "Reminders permission needs to be re-authorized after an update."))
+                        .font(vaz(12)).foregroundStyle(.secondary)
+                    Spacer()
+                    Button(opt.t("تأیید مجدد دسترسی","Re-authorize")) {
+                        Task { await sync.setRemindersEnabled(true) }
+                    }
+                    .disabled(sync.busy)
+                }
+            }
 
             if sync.remindersAccess == .denied {
                 HStack(spacing:10) {

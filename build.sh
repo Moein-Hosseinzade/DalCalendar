@@ -11,7 +11,7 @@ mkdir -p "$app/MacOS" "$app/Resources"
 cp -R Resources/. "$app/Resources/"
 cp Info.plist "$app/"
 xcrun swiftc -plugin-path "$plugins" -parse-as-library -module-cache-path build/module-cache -O -target arm64-apple-macos27.0 Sources/*.swift -o "$app/MacOS/DalCalendar"
-codesign --force --sign - --timestamp=none "$stage/DalCalendar.app"
+codesign --force --sign "${CODESIGN_IDENTITY:--}" --timestamp=none "$stage/DalCalendar.app"
 codesign --verify --deep --strict "$stage/DalCalendar.app"
 if [[ -d build/DalCalendar.app ]]; then mv build/DalCalendar.app "$stage/previous.app"; fi
 mv "$stage/DalCalendar.app" build/DalCalendar.app || { [[ ! -d "$stage/previous.app" ]] || mv "$stage/previous.app" build/DalCalendar.app; exit 1; }

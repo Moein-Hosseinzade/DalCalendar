@@ -220,6 +220,18 @@ private final class MockAppleBackend: AppleStoreBackend {
         agenda.edit(recEdited,original:recEdited,range:.future,delete:true)
         precondition(backend.lastDeleteFuture == true)
 
+        // Simulated upgrade: prefs still enabled, TCC reset to notDetermined -> needsReauthorization -> re-authorize restores prefs.
+        let upgradeBackend = MockAppleBackend()
+        upgradeBackend.eventAccess = .notDetermined
+        upgradeBackend.eventCals = [googleWork, googleHolidays]
+        let upgradeSync = AppleCalendarSync(backend:upgradeBackend,defaults:defaults)
+        let upgradeAgenda = Agenda(file:nil)
+        upgradeSync.start(upgradeAgenda)
+        await upgradeSync.refresh()
+        precondition(upgradeSync.needsReauthorization(for:.event))
+        await upgradeSync.setCalendarsEnabled(true)
+        precondition(!upgradeSync.needsReauthorization(for:.event) && upgradeSync.calendarsAccess == .authorized)
+
         print("Apple Calendar & Reminders sync checks passed.")
     }
 }
