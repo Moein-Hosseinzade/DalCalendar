@@ -52,7 +52,7 @@ import CoreText
             SystemServices.shared.onUpdateAvailable = { [weak self] version in
                 self?.showUpdateAvailable(version)
             }
-            SystemServices.shared.start(); GoogleSync.shared.start(agenda)
+            SystemServices.shared.start(); AppleCalendarSync.shared.start(agenda)
         }
         status = NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
         status.button?.target = self
@@ -62,7 +62,6 @@ import CoreText
             guard let self else { return }
             self.refreshStatus()
             self.reminders.refresh(self.agenda,options:self.options)
-            if !self.checkpoint { GoogleSync.shared.changed() }
         }
         refreshStatus()
         statusPreferences = options.$menuBarDateFormat.combineLatest(options.$persianPrimary,options.$tehran,options.$menuBarAgendaIndicator)
@@ -113,23 +112,28 @@ import CoreText
         popover.dismiss()
         let menu = NSMenu()
         menu.autoenablesItems = false
-        func add(_ title: String, _ action: Selector, enabled: Bool = true, key: String = "") {
+        func add(_ title: String, _ action: Selector, enabled: Bool = true, key: String = "", image: NSImage? = nil) {
             let item = menu.addItem(withTitle:title,action:action,keyEquivalent:key)
             item.target = self
             item.isEnabled = enabled
+            item.image = image
         }
         add(options.t("کار یا رویداد جدید","New Task or Event"),#selector(newAgendaItem))
         add(options.t("تبدیل تاریخ","Convert Date"),#selector(convertToday))
         menu.addItem(.separator())
         add(options.t("تنظیمات","Settings"),#selector(showSettings),key:",")
         let updates = SystemServices.shared
-        let updateTitle: String
+        let updateAvailable: Bool
         if case .available = updates.updateStatus {
-            updateTitle = options.t("نسخهٔ جدید موجود است","Update Available")
+            updateAvailable = true
         } else {
-            updateTitle = options.t("بررسی به‌روزرسانی","Check for Updates")
+            updateAvailable = false
         }
-        add(updateTitle,#selector(checkUpdates),enabled:updates.updatesEnabled && !checkpoint)
+        let updateTitle = updateAvailable
+            ? options.t("نسخهٔ جدید موجود است","Update Available")
+            : options.t("بررسی به‌روزرسانی","Check for Updates")
+        let updateDot: NSImage? = updateAvailable ? Self.menuAmberDot() : nil
+        add(updateTitle,#selector(checkUpdates),enabled:updates.updatesEnabled && !checkpoint,image:updateDot)
         add(options.t("درباره","About"),#selector(showAbout))
         menu.addItem(.separator())
         add(options.t("خروج","Quit"),#selector(quit),key:"q")
@@ -139,6 +143,16 @@ import CoreText
     }
 
     @objc private func newAgendaItem() { openEditor(AgendaItem(date:options.today)) }
+
+    private static func menuAmberDot() -> NSImage {
+        let image = NSImage(size:NSSize(width:10,height:10),flipped:false) { _ in
+            NSColor(srgbRed:1,green:0.68,blue:0.14,alpha:1).setFill()
+            NSBezierPath(ovalIn:NSRect(x:1,y:1,width:8,height:8)).fill()
+            return true
+        }
+        image.isTemplate = false
+        return image
+    }
     @objc private func convertToday() { openConverter(options.today) }
     @objc private func showAbout() { openSettings(.about) }
     @objc private func showSettings() { openSettings(.general) }
@@ -234,7 +248,7 @@ import CoreText
         editor = window
         let view = ItemEditor(item:item,opt:options,agenda:agenda,onSize:sizeHandler(for:window)) { [weak self] in
             guard let self else { return }; self.editor?.close(); self.editor = nil
-            self.nextSelection = self.agenda.items.first(where:{ $0.id == item.id })?.displayedDay(self.options.zone) ?? item.date
+            self.nextSelection = (self.agenda.items + self.agenda.externalItems).first(where:{ $0.id == item.id })?.displayedDay(self.options.zone) ?? item.date
             self.toggle()
         }
         host(view,in:window)

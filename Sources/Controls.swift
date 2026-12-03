@@ -17,14 +17,16 @@ struct ItemEditor: View {
     @Environment(\.displayScale) private var displayScale
     @State private var titleSelection: TextSelection?
     @State private var placingInitialCaret = true
-    @ObservedObject private var google = GoogleSync.shared
+    @ObservedObject private var apple = AppleCalendarSync.shared
     @ObservedObject private var reminders = AgendaReminders.shared
-    @State private var upload = false
+    @State private var destinationCalendarID = ""
     let original: AgendaItem
     @State private var rangePrompt = false
     @State private var deleting = false
     private let onSize: (CGSize, Bool) -> Void
     let close: () -> Void
+    private var isExisting: Bool { item.apple != nil || agenda.items.contains(where:{$0.id == item.id}) }
+    private var isRecurringAppleEvent: Bool { original.apple?.kind == .event && original.apple?.recurring == true }
     init(item: AgendaItem,opt: Options,agenda: Agenda,onSize: @escaping (CGSize, Bool) -> Void,close: @escaping () -> Void) {
         self.onSize = onSize
         original = item
@@ -37,25 +39,25 @@ struct ItemEditor: View {
     }
     func save() {
         item.title = item.title.trimmingCharacters(in:.whitespacesAndNewlines)
-        guard !item.title.isEmpty, item.google?.locked != true, !invalidRepeatEnd else { return }
+        guard !item.title.isEmpty, item.apple?.locked != true, !invalidRepeatEnd else { return }
         item.date = CivilDay(picked,zone:opt.zone)
         item.start = item.kind == .event && timed ? picked : nil
-        if item.google == nil {
-            let service:GoogleService = item.kind == .task ? .tasks : .calendar
-            item.uploadAccount = upload && item.rule == nil ? (google.account(service) ?? item.uploadAccount) : nil
+        if item.apple == nil && !isExisting && !destinationCalendarID.isEmpty && item.rule == nil {
+            if apple.createItem(item,calendarID:destinationCalendarID) { close() }
+            return
         }
-        if original.occurrenceDay != nil { deleting = false; rangePrompt = true }
+        if original.occurrenceDay != nil || isRecurringAppleEvent { deleting = false; rangePrompt = true }
         else { finish(.series) }
     }
     func finish(_ range: EditRange) {
         agenda.edit(item,original:original,range:range,delete:deleting)
-        if agenda.problem == nil { close() }
+        if agenda.problem == nil { close() } else { deleting = false }
     }
     var body: some View {
         FittedWindow(width:420,bodyLimit:bodyLimit,spacing:14,inset:20,onSize:onSize) {
             HStack(spacing:10) {
                 Image(systemName:item.kind == .task ? "checklist" : "calendar").font(.title2).foregroundStyle(.blue)
-                Text(agenda.items.contains(where:{$0.id == item.id}) ? opt.t("ویرایش","Edit item") : opt.t("افزودن","New item")).font(vaz(21,bold:true))
+                Text(isExisting ? opt.t("ویرایش","Edit item") : opt.t("افزودن","New item")).font(vaz(21,bold:true))
                 Spacer()
                 HStack(spacing:4) {
                     kindButton(.task,opt.t("کار","Task"),"checkmark.circle")
@@ -63,19 +65,20 @@ struct ItemEditor: View {
                 }
                 .padding(4)
                 .background(.primary.opacity(0.05),in:RoundedRectangle(cornerRadius:11))
-                .disabled(item.google != nil || item.occurrenceDay != nil)
+                .disabled(item.apple != nil || item.occurrenceDay != nil)
             }
         } fields: {
             editorFields
         } footer: {
             HStack {
-                if item.google?.locked != true && agenda.items.contains(where:{$0.id == item.id}) {
+                if item.apple?.locked != true && isExisting {
                     Button(role:.destructive) { deletePrompt = true } label:{ Image(systemName:"trash") }
+                        .disabled(deleting)
                 }
                 Spacer()
                 Button(opt.t("انصراف","Cancel"),action:close).keyboardShortcut(.cancelAction)
                 Button(opt.t("ذخیره","Save"),action:save).keyboardShortcut(.defaultAction)
-                    .disabled(item.google?.locked == true || invalidRepeatEnd || item.title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+                    .disabled(item.apple?.locked == true || invalidRepeatEnd || item.title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
             }
         }
         .transaction { transaction in
@@ -88,7 +91,9 @@ struct ItemEditor: View {
          .onAppear {
             focus = true
             if !opt.checkpoint { reminders.refreshAuthorization() }
-            upload = item.uploadAccount != nil || (agenda.items.allSatisfy{$0.id != item.id} && UserDefaults.standard.bool(forKey:item.kind == .task ? "defaultGoogleTasks" : "defaultGoogleCalendar"))
+            if !isExisting {
+                destinationCalendarID = apple.resolvedDefaultDestination(for:item.kind)
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for:NSApplication.didBecomeActiveNotification)) { _ in
             if !opt.checkpoint { reminders.refreshAuthorization() }
@@ -98,21 +103,75 @@ struct ItemEditor: View {
             if item.reminderMinutes != nil && timed {
                 item.reminderMinutes = k == .event ? 15 : 540
             }
-            upload = UserDefaults.standard.bool(forKey:k == .task ? "defaultGoogleTasks" : "defaultGoogleCalendar")
+            if !isExisting {
+                destinationCalendarID = apple.resolvedDefaultDestination(for:k)
+            }
         }
-        .onChange(of:item.rule?.unit) { _,u in if u != nil { upload = false } }
+        .onChange(of:item.rule?.unit) { _,u in if u != nil { destinationCalendarID = "" } }
         .onChange(of:timed) { _,now in
             expandedTimeField = nil
             if item.reminderMinutes != nil { item.reminderMinutes = now ? 15 : 540 }
         }
-        .confirmationDialog(opt.t("دامنهٔ تغییر","Apply to"),isPresented:$rangePrompt) {
+        .confirmationDialog(opt.t("دامنهٔ تغییر","Apply to"),isPresented:$rangePrompt,titleVisibility:.visible) {
             Button(opt.t("فقط این مورد","This occurrence")) { finish(.occurrence) }
             Button(opt.t("این مورد و بعد از آن","This and future occurrences")) { finish(.future) }
-            Button(opt.t("تمام مجموعه","Entire series")) { finish(.series) }
+            if !isRecurringAppleEvent {
+                Button(opt.t("تمام مجموعه","Entire series")) { finish(.series) }
+            }
+            Button(opt.t("انصراف","Cancel"),role:.cancel) { deleting = false }
         }
-        .confirmationDialog(opt.t("این مورد حذف شود؟","Delete this item?"),isPresented:$deletePrompt) {
-            Button(opt.t("حذف","Delete"),role:.destructive) { deleting = true; if original.occurrenceDay != nil { rangePrompt = true } else { finish(.series) } }
+        .confirmationDialog(deleteDialogTitle,isPresented:$deletePrompt,titleVisibility:.visible) {
+            if isRecurringAppleEvent {
+                Button(opt.t("حذف فقط همین نوبت","Delete Only This Occurrence"),role:.destructive) {
+                    guard !deleting else { return }
+                    deleting = true
+                    finish(.occurrence)
+                }
+                Button(opt.t("حذف این نوبت و نوبت‌های بعدی","Delete This and Future Occurrences"),role:.destructive) {
+                    guard !deleting else { return }
+                    deleting = true
+                    finish(.future)
+                }
+            } else {
+                Button(opt.t("حذف","Delete"),role:.destructive) {
+                    guard !deleting else { return }
+                    deleting = true
+                    if original.occurrenceDay != nil { rangePrompt = true } else { finish(.series) }
+                }
+            }
+            Button(opt.t("انصراف","Cancel"),role:.cancel) { }
+        } message: {
+            Text(deleteDialogMessage)
         }
+    }
+    private var deleteDialogTitle: String {
+        let name = original.title.trimmingCharacters(in:.whitespacesAndNewlines)
+        if name.isEmpty { return opt.t("این مورد حذف شود؟","Delete this item?") }
+        return opt.t("«\(name)» حذف شود؟","Delete “\(name)”?")
+    }
+    private var deleteDialogMessage: String {
+        if let link = original.apple {
+            if link.kind == .event {
+                if link.recurring {
+                    return opt.t(
+                        "این رویداد در تقویم «\(link.displayName)» تکراری است. کدام نوبت‌ها حذف شوند؟",
+                        "This is a repeating event in “\(link.displayName)”. Which occurrences do you want to delete?"
+                    )
+                }
+                return opt.t(
+                    "این رویداد از تقویم «\(link.displayName)» در تقویم مک حذف می‌شود.",
+                    "This will delete this event from “\(link.displayName)” in macOS Calendar."
+                )
+            }
+            return opt.t(
+                "این یادآور از فهرست «\(link.displayName)» در یادآورهای مک حذف می‌شود.",
+                "This will delete this reminder from “\(link.displayName)” in macOS Reminders."
+            )
+        }
+        return opt.t(
+            "این مورد از برنامهٔ دال‌کلندر روی این مک حذف می‌شود.",
+            "This will remove this item from DalCalendar on this Mac."
+        )
     }
     private func kindButton(_ kind: ItemKind, _ title: String, _ icon: String) -> some View {
         let selected = item.kind == kind
@@ -172,7 +231,7 @@ struct ItemEditor: View {
             .background(.primary.opacity(0.08),in:RoundedRectangle(cornerRadius:7))
             .accessibilityElement(children:.contain)
             .accessibilityLabel(opt.t("تکرار","Repeat"))
-            .disabled(item.google != nil)
+            .disabled(item.apple != nil)
             if let rule = item.rule {
                 Divider()
                 LabeledContent(opt.t("پایان تکرار","End repeat")) {
@@ -362,15 +421,32 @@ struct ItemEditor: View {
                 }
             }.labeledContentStyle(SettingsLabelStyle()).padding(14).background(.quaternary.opacity(0.45),in:RoundedRectangle(cornerRadius:12))
             repeatSettings
-            reminderSettings
+            if item.apple == nil {
+                reminderSettings
+            }
             if !opt.checkpoint {
-                let service:GoogleService = item.kind == .task ? .tasks : .calendar
-                if item.google != nil { LabeledContent(opt.t("محل ذخیره","Destination"),value:item.kind == .task ? "Google Tasks" : "Google Calendar") }
-                else if google.connected.contains(service) {
-                    Picker(opt.t("محل ذخیره","Destination"),selection:$upload) {
-                        Text(opt.t("روی این مک","On this Mac")).tag(false)
-                        Text(item.kind == .task ? "Google Tasks" : "Google Calendar").tag(true)
-                    }.disabled(item.rule != nil)
+                if let link = item.apple {
+                    LabeledContent(opt.t("محل ذخیره","Destination"),value:link.displayName)
+                        .labeledContentStyle(SettingsLabelStyle())
+                        .padding(14)
+                        .background(.quaternary.opacity(0.45),in:RoundedRectangle(cornerRadius:12))
+                } else if !isExisting {
+                    let destinations = apple.writableDestinations(for:item.kind)
+                    if !destinations.isEmpty {
+                        LabeledContent(opt.t("محل ذخیره","Destination")) {
+                            Picker(opt.t("محل ذخیره","Destination"),selection:$destinationCalendarID) {
+                                Text(opt.t("روی این مک","On this Mac")).tag("")
+                                ForEach(destinations) { cal in
+                                    Text(cal.displayName).tag(cal.id)
+                                }
+                            }
+                            .labelsHidden()
+                            .disabled(item.rule != nil)
+                        }
+                        .labeledContentStyle(SettingsLabelStyle())
+                        .padding(14)
+                        .background(.quaternary.opacity(0.45),in:RoundedRectangle(cornerRadius:12))
+                    }
                 }
             }
             if let problem = agenda.problem { Text(problem).foregroundStyle(.red) }
@@ -682,14 +758,20 @@ struct Preferences: View {
                 Toggle(opt.t("ایالات متحده","United States"),isOn:$opt.us); Toggle(opt.t("کانادا","Canada"),isOn:$opt.ca)
             }
         case .data:
-            if !opt.checkpoint { GooglePreferences(opt:opt) }
+            if !opt.checkpoint { AppleCalendarPreferences(opt:opt) }
             SettingsGroup(opt.t("نسخهٔ پشتیبان","Backup")) {
                 LabeledContent(opt.t("داده‌ها و تنظیمات","Agenda and settings")) { Button(opt.t("پشتیبان‌گیری…","Back Up…"),action:backup) }
                 LabeledContent(opt.t("بازیابی نسخهٔ پشتیبان","Restore from a backup")) { Button(opt.t("انتخاب فایل…","Choose File…"),action:restore) }
+                Text(opt.t("فقط شامل موارد محلی («روی این مک») و تنظیمات دال‌کلندر است و موارد تقویم و یادآورهای مک را تغییر نمی‌دهد.",
+                           "Includes only local (“On this Mac”) items and DalCalendar settings. macOS Calendar and Reminders are unaffected."))
+                    .font(vaz(12)).foregroundStyle(.secondary)
             }
             SettingsGroup(opt.t("خروجی","Export")) {
                 LabeledContent(opt.t("کارها","Tasks")) { Button("CSV…",action:exportTasks) }
                 LabeledContent(opt.t("رویدادها","Events")) { Button("ICS…",action:exportEvents) }
+                Text(opt.t("فقط موارد محلی («روی این مک») خروجی گرفته می‌شوند.",
+                           "Exports local (“On this Mac”) items only."))
+                    .font(vaz(12)).foregroundStyle(.secondary)
             }
         case .updates:
             SettingsGroup(opt.t("وضعیت به‌روزرسانی","Update status")) {
@@ -821,7 +903,7 @@ struct Preferences: View {
     }
     func exportTasks() {
         let header = ["Title","Due date","Completed","Repeat","Repeat ends","Missing day","Completed occurrences"]
-        let tasks = agenda.items.filter { $0.kind == .task && $0.deletionPending != true }
+        let tasks = agenda.items.filter { $0.kind == .task }
         let fields = tasks.map { task in
             let rule = task.rule
             return [task.title,task.date.iso,task.done ? "true" : "false",
@@ -845,7 +927,7 @@ enum CalendarExport {
         format.dateFormat = "yyyyMMdd'T'HHmmss'Z'"
         let stamp = format.string(from:Date())
         var lines = ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//DalCalendar//EN","CALSCALE:GREGORIAN"]
-        for item in items where item.kind == .event && item.deletionPending != true {
+        for item in items where item.kind == .event {
             let title = item.title.replacingOccurrences(of:"\\",with:"\\\\")
                 .replacingOccurrences(of:"\r\n",with:"\n").replacingOccurrences(of:"\r",with:"\n")
                 .replacingOccurrences(of:"\n",with:"\\n").replacingOccurrences(of:",",with:"\\,")

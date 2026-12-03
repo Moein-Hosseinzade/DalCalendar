@@ -58,7 +58,7 @@ import UserNotifications
         update?.cancel()
         update = Task {
             let center = UNUserNotificationCenter.current()
-            let active = agenda.items.filter { $0.reminderMinutes != nil && !$0.done && $0.deletionPending != true }
+            let active = agenda.items.filter { $0.reminderMinutes != nil && !$0.done }
             var settings = await center.notificationSettings()
             guard !Task.isCancelled else { return }
             authorizationStatus = settings.authorizationStatus

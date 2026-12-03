@@ -56,7 +56,7 @@ struct CalendarPanel: View {
         .font(vaz(13))
         .environment(\.layoutDirection,opt.fa ? .rightToLeft : .leftToRight)
         .onReceive(Timer.publish(every:30,on:.main,in:.common).autoconnect()) { _ in refreshToday() }
-        .onChange(of:selected,initial:true) { _,day in if !opt.checkpoint { GoogleSync.shared.showMonth(day) } }
+        .onChange(of:selected,initial:true) { _,day in if !opt.checkpoint { AppleCalendarSync.shared.showMonth(day) } }
         .onChange(of:opt.tehran) { _,_ in refreshToday() }
         .alert(opt.t("ذخیرهٔ اطلاعات","Agenda storage"),isPresented:Binding(get:{agenda.problem != nil},set:{ if !$0 { agenda.problem = nil } })) {
             Button(opt.t("باشه","OK")) { agenda.problem = nil }
@@ -140,7 +140,9 @@ struct CalendarPanel: View {
                 ? opt.t("سال شمسی","Persian year") : opt.t("سال میلادی","Gregorian year"))
             Text(remaining)
         }.font(vaz(10)).foregroundStyle(opt.countdownColor.color(in:colorScheme,forText:true))
-         .padding(.horizontal,9).padding(.top,13)
+         .padding(.horizontal,10).padding(.vertical,6)
+         .background(.regularMaterial.opacity(0.38),in:RoundedRectangle(cornerRadius:12))
+         .padding(.top,10).padding(.bottom,2)
     }
     var monthHeader: some View {
         HStack {
@@ -218,7 +220,7 @@ struct CalendarPanel: View {
     }
     var agendaView: some View {
         let gridHeight = CGFloat(selected.grid(primary).count / 7) * 44
-        let room = max(60,heightLimit - gridHeight - 213)
+        let room = max(60,heightLimit - gridHeight - 225)
         return ViewThatFits(in:.vertical) {
             agendaContent.fixedSize(horizontal:false,vertical:true)
             ScrollView { agendaContent }.frame(height:room)
@@ -268,7 +270,7 @@ struct CalendarPanel: View {
     func row(_ item: AgendaItem) -> some View {
         HStack(spacing:8) {
             if item.kind == .event {
-                Capsule().fill(Color.blue).frame(width:3,height:19).accessibilityHidden(true)
+                Capsule().fill(item.apple?.color ?? Color.blue).frame(width:3,height:19).accessibilityHidden(true)
             }
             if item.kind == .task {
                 Button {

@@ -9,9 +9,7 @@ struct AgendaItem: Identifiable, Codable, Equatable {
     // Civil-day items keep their date when the display time zone changes.
     var start: Date?
     var done = false
-    var google: GoogleLink?
-    var uploadAccount: String?
-    var deletionPending: Bool?
+    var apple: AppleLink?
     var rule: RepeatRule?
     var occurrenceDay: CivilDay?
     // Minutes past midnight for civil dates, or minutes before a timed event.
@@ -21,9 +19,12 @@ struct AgendaItem: Identifiable, Codable, Equatable {
 }
 @MainActor final class Agenda: ObservableObject {
     @Published private(set) var items: [AgendaItem] = []
+    @Published private(set) var externalItems: [AgendaItem] = []
     @Published var problem: String?
     var defaultSkip = UserDefaults.standard.bool(forKey:"skipMissing")
     var didSave: (() -> Void)?
+    var onExternalToggleDone: ((AgendaItem) -> Void)?
+    var onExternalEdit: ((AgendaItem, EditRange, Bool) -> Void)?
     private var writable = true
     private let file: URL?
     init(file: URL?, migratingFrom legacyFile: URL? = nil) {
@@ -69,6 +70,11 @@ struct AgendaItem: Identifiable, Codable, Equatable {
         }
     }
 
+    func setExternalItems(_ next: [AgendaItem]) {
+        guard externalItems != next else { return }
+        externalItems = next
+        didSave?()
+    }
     func put(_ item: AgendaItem) {
         var next = items
         if let i = next.firstIndex(where: { $0.id == item.id }) { next[i] = item }
@@ -76,9 +82,7 @@ struct AgendaItem: Identifiable, Codable, Equatable {
         commit(next)
     }
     func remove(_ item: AgendaItem) {
-        if item.google != nil {
-            var copy = item; copy.deletionPending = true; put(copy)
-        } else { commit(items.filter { $0.id != item.id }) }
+        commit(items.filter { $0.id != item.id })
     }
     @discardableResult func commit(_ next: [AgendaItem]) -> Bool {
         guard writable else { problem = "The agenda could not be loaded."; return false }
@@ -155,7 +159,7 @@ struct AgendaItem: Identifiable, Codable, Equatable {
 }
 
 struct LocalBackup: Codable {
-    let defaultGoogleTasks, defaultGoogleCalendar: Bool?
+    let defaultEventCalendarID, defaultReminderListID: String?
     let skipMissing: Bool?
     let menuBarDateFormat: MenuBarDateFormat?
     let menuBarAgendaIndicator: MenuBarAgendaIndicator?
@@ -166,8 +170,8 @@ struct LocalBackup: Codable {
     let language, appearance: String
     let persianPrimary, secondary, tehran, names, religious, cultural, followRegion, us, ca: Bool
     @MainActor init(items: [AgendaItem],options o: Options) {
-        defaultGoogleTasks = UserDefaults.standard.bool(forKey:"defaultGoogleTasks")
-        defaultGoogleCalendar = UserDefaults.standard.bool(forKey:"defaultGoogleCalendar")
+        defaultEventCalendarID = UserDefaults.standard.string(forKey:"defaultAppleEventCalendarID")
+        defaultReminderListID = UserDefaults.standard.string(forKey:"defaultAppleReminderListID")
         skipMissing = UserDefaults.standard.bool(forKey:"skipMissing"); version = 1; self.items = items
         language = o.language; appearance = o.appearance
         menuBarDateFormat = o.menuBarDateFormat
@@ -191,8 +195,8 @@ struct LocalBackup: Codable {
     }
     @MainActor func apply(to o: Options) {
         if !o.checkpoint {
-            if let defaultGoogleTasks { UserDefaults.standard.set(defaultGoogleTasks,forKey:"defaultGoogleTasks") }
-            if let defaultGoogleCalendar { UserDefaults.standard.set(defaultGoogleCalendar,forKey:"defaultGoogleCalendar") }
+            if let defaultEventCalendarID { UserDefaults.standard.set(defaultEventCalendarID,forKey:"defaultAppleEventCalendarID") }
+            if let defaultReminderListID { UserDefaults.standard.set(defaultReminderListID,forKey:"defaultAppleReminderListID") }
         }
         o.language = language; o.appearance = appearance; o.persianPrimary = persianPrimary
         if let menuBarDateFormat { o.menuBarDateFormat = menuBarDateFormat }

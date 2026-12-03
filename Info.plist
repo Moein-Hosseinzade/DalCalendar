@@ -5,11 +5,15 @@
 <key>CFBundleName</key><string>DalCalendar</string>
 <key>CFBundleExecutable</key><string>DalCalendar</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>46</string>
-<key>CFBundleShortVersionString</key><string>0.15.7</string>
+<key>CFBundleVersion</key><string>47</string>
+<key>CFBundleShortVersionString</key><string>1.0.0</string>
 <key>LSMinimumSystemVersion</key><string>27.0</string>
 <key>LSUIElement</key><true/>
 <key>CFBundleDisplayName</key><string>DalCalendar</string>
 <key>NSHumanReadableCopyright</key><string>© 2026 J Kheradmand</string>
 <key>CFBundleIconFile</key><string>DalCalendar</string>
+<key>NSCalendarsFullAccessUsageDescription</key><string>DalCalendar reads and updates your macOS Calendar events so Google, iCloud, and other calendars appear in your agenda.</string>
+<key>NSCalendarsUsageDescription</key><string>DalCalendar reads and updates your macOS Calendar events so Google, iCloud, and other calendars appear in your agenda.</string>
+<key>NSRemindersFullAccessUsageDescription</key><string>DalCalendar reads and updates your macOS Reminders so scheduled reminders appear alongside your tasks.</string>
+<key>NSRemindersUsageDescription</key><string>DalCalendar reads and updates your macOS Reminders so scheduled reminders appear alongside your tasks.</string>
 </dict></plist>

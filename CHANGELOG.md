@@ -2,6 +2,29 @@
 
 ---
 
+## 1.0.0 (build 47) — 2026-12-03
+
+### Added
+
+- **Native macOS Calendar & Reminders Sync (`AppleCalendarSync.swift`)**:
+  - Replaced Google OAuth with Apple EventKit (`EKEventStore`) so calendars from Google, iCloud, Exchange, and any other account configured in macOS *System Settings → Internet Accounts* appear automatically alongside local items.
+  - Added two-way macOS Reminders support for scheduled tasks, including completion toggling and overdue tracking.
+  - Added independent **macOS Calendar** and **macOS Reminders** toggles in **Settings → Data**, grouped per-calendar and per-list visibility toggles (all shown by default), and default destination pickers for new events and tasks.
+  - Added a per-item **Destination** picker in the item editor (`On this Mac` or any writable account calendar/list) and rendered real macOS calendar colors on event rows in the popup.
+  - Added `NSCalendarsFullAccessUsageDescription`, `NSCalendarsUsageDescription`, `NSRemindersFullAccessUsageDescription`, and `NSRemindersUsageDescription` privacy keys to `Info.plist`.
+  - Added `Tests/AppleSyncChecks.swift` covering EventKit permissions, calendar visibility filtering, multi-account grouping, creation, editing, deletion, and reminder completion.
+- Added a medium amber dot indicator to the **Update Available** item in the menu bar right-click menu when a new release is available.
+- Placed the New Year countdown progress bar in its own borderless frosted rounded-rectangle card above the month grid with matching light material background.
+
+### Modified
+
+- Kept EventKit events and reminders live in memory (`Agenda.externalItems`) via `.EKEventStoreChanged` while keeping `agenda.json` and local backups strictly local-only.
+- Updated `LocalBackup`, `Controls.swift`, `Popover.swift`, `App.swift`, `Recurrence.swift`, `Reminders.swift`, `Tests/check.sh`, and `README.md` for EventKit sync.
+
+### Removed
+
+- Removed the legacy Bring-Your-Own Google Desktop OAuth client flow and REST API sync (`Sources/GoogleAuth.swift`, `Sources/GoogleSync.swift`, `Tests/GoogleSyncChecks.swift`) along with `GoogleLink`, `uploadAccount`, and `deletionPending` sync state from `AgendaItem`.
+
 ## 0.15.7 (build 46) — 2026-12-03
 
 ### Added

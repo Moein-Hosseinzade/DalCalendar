@@ -2,13 +2,13 @@
 
 **Persian and Gregorian dates, tasks, and events in your Mac’s menu bar.**
 
-See what’s on today, plan a recurring task, or convert a date without opening a full calendar window. DalCalendar works offline with a local agenda and offers optional Google Calendar and Google Tasks connections.
+See what’s on today, plan a recurring task, or convert a date without opening a full calendar window. DalCalendar works offline with a local agenda and optionally syncs with macOS Calendar (including Google, iCloud, and other Internet Accounts) and macOS Reminders.
 
 ![DalCalendar’s translucent calendar popup with Persian and Gregorian dates and a daily agenda against a midnight-blue desktop](images/calendar-mockup.png)
 
 *Product mockup based on the DalCalendar interface.*
 
-**Version 0.14.0 · build 38**
+**Version 1.0.0 · build 47**
 
 Requires **macOS 27 or later** on an **Apple silicon Mac**.
 
@@ -65,7 +65,7 @@ Right-click the menu-bar date and choose **Convert Date**. Enter a date as **yea
 
 ## Sync, back up, and export
 
-- **Optional Google sync.** In **Settings → Data**, import a Desktop OAuth client JSON file from a Google project with the Calendar or Tasks API enabled. Connect Google Calendar or Google Tasks independently. Choose a destination for new items or set a default. DalCalendar reads the default Google Tasks list and the primary and selected Google calendars, subject to permissions. New Google events go to the primary Google calendar. Read-only calendars stay read-only, and local repeating series stay on your Mac. If both copies change, resolve the conflict in **Settings → Data**.
-- **Back up and restore.** Use **Back Up** to save your agenda and supported preferences to JSON. **Restore** replaces your current local agenda and supported preferences with the backup. Your agenda lives on your Mac, and Google credentials are stored separately in macOS Keychain.
+- **macOS Calendar & Reminders.** In **Settings → Data**, enable **macOS Calendar** and/or **macOS Reminders** to show events from any account configured in macOS *System Settings → Internet Accounts* (such as Google, iCloud, or Exchange) alongside your local agenda. Toggle individual calendars or reminder lists on or off, set a default destination for new items, or pick a specific account calendar per item in the editor. Read-only calendars stay read-only, and local repeating series stay on your Mac.
+- **Back up and restore.** Use **Back Up** to save your local agenda and supported preferences to JSON. **Restore** replaces your current local agenda and supported preferences with the backup. Your local agenda lives on your Mac, and macOS Calendar/Reminders data stays managed by macOS.
 - **Export.** Export tasks as **CSV** and events as **ICS** from **Settings → Data**.
 - **Updates and version.** **Settings → Updates** checks GitHub Releases at launch and daily. Use **Check Now** for a manual check, or turn off **Check for updates** to stop both. Download available updates from **GitHub Releases**. **About** shows the installed version and credits.

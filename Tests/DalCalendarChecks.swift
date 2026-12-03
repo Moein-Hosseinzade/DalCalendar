@@ -79,14 +79,6 @@ import SwiftUI
         precondition(dailyExport.contains("RRULE:FREQ=DAILY;UNTIL=20261203T202959Z\r\n"))
         precondition(dailyExport.contains("EXDATE:20261202T120000Z\r\n"))
 
-        let base = RemoteValues(timed)
-        var mac = base; mac.title = "Team meeting"
-        var google = base; google.start = day.noon.addingTimeInterval(3600)
-        let merged = base.merge(local:mac,remote:google)
-        precondition(merged?.title == mac.title && merged?.start == google.start)
-        google.title = "Revised"
-        precondition(base.merge(local:mac,remote:google) == nil)
-        precondition(base.merge(local:mac,remote:google,preferLocal:true)?.title == mac.title)
-        print("۹ آذر picker, conversion, daily and month-end recurrence, editing scopes, reminders and sync conflict checks passed.")
+        print("۹ آذر picker, conversion, daily and month-end recurrence, editing scopes and reminders checks passed.")
     }
 }

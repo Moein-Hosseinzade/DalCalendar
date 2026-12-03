@@ -52,20 +52,29 @@ extension AgendaItem {
 
 extension Agenda {
     func instances(_ day: CivilDay,_ zone: TimeZone) -> [AgendaItem] {
-        items.compactMap { item in
-            if item.deletionPending == true { return nil }
+        let local = items.compactMap { item -> AgendaItem? in
             guard item.rule != nil else { return item.displayedDay(zone) == day ? item : nil }
             let offsets = item.start == nil ? [0] : [0,-1,1]
             return offsets.lazy.compactMap { item.occurrence(on:day.adding($0),defaultSkip:self.defaultSkip) }.first { $0.displayedDay(zone) == day }
         }
+        let external = externalItems.filter { $0.displayedDay(zone) == day }
+        return local + external
     }
     func toggleDone(_ item: AgendaItem) {
+        if item.apple != nil {
+            onExternalToggleDone?(item)
+            return
+        }
         if let day = item.occurrenceDay, var master = items.first(where:{$0.id == item.id}) {
             if item.done { master.rule?.completed.remove(day) } else { master.rule?.completed.insert(day) }
             put(master)
         } else { var edited = item; edited.done.toggle(); put(edited) }
     }
     func edit(_ changed: AgendaItem, original: AgendaItem, range: EditRange, delete: Bool = false) {
+        if original.apple != nil {
+            onExternalEdit?(delete ? original : changed,range,delete)
+            return
+        }
         guard let day = original.occurrenceDay, let index = items.firstIndex(where:{$0.id == original.id}),
               var oldRule = items[index].rule else {
             if delete { remove(original) } else { put(changed) }; return
@@ -107,7 +116,7 @@ extension Agenda {
     }
     func overdue(before day:CivilDay,zone:TimeZone) -> [AgendaItem] {
         var result: [AgendaItem] = []
-        for item in items where item.kind == .task && item.deletionPending != true && item.date < day {
+        for item in items where item.kind == .task && item.date < day {
             if let rule = item.rule {
                 var cursor = item.date
                 let last = min(day.adding(-1),rule.through ?? day)
@@ -116,6 +125,9 @@ extension Agenda {
                     cursor = cursor.adding(rule.unit == .weekly ? 7 : 1)
                 }
             } else if !item.done { result.append(item) }
+        }
+        for item in externalItems where item.kind == .task && !item.done && item.date < day {
+            result.append(item)
         }
         return result.sorted { $0.date < $1.date }
     }
