@@ -35,7 +35,17 @@ import SwiftUI
         precondition(agenda.on(source,CivilDay.utc)[0].title == "Rent" && agenda.on(next,CivilDay.utc)[0].title == "New rent")
         var timed = AgendaItem(kind:.event,title:"Meeting",date:day,start:day.noon)
         timed.reminderMinutes = 15
-        precondition(AgendaReminders.fireDate(timed,zone:CivilDay.utc) == day.noon.addingTimeInterval(-900))
+        let fireAt = AgendaReminders.fireDate(timed,zone:CivilDay.utc)!
+        precondition(fireAt == day.noon.addingTimeInterval(-900))
+        let triggerComponents = AgendaReminders.triggerComponents(for:fireAt)
+        precondition(triggerComponents.calendar?.identifier == .gregorian && triggerComponents.timeZone == CivilDay.utc)
+        let enContent = AgendaReminders.notificationContent(for:timed,zone:CivilDay.utc,persian:false)
+        precondition(enContent.title == "Meeting" && enContent.body == "At 12:00 PM" && enContent.userInfo["day"] as? String == "2026-11-30")
+        let faContent = AgendaReminders.notificationContent(for:timed,zone:CivilDay.utc,persian:true)
+        precondition(faContent.title == "Meeting" && faContent.body == "ساعت ۱۲:۰۰")
+        let allDayEvent = AgendaItem(kind:.event,title:"Holiday",date:day)
+        precondition(AgendaReminders.notificationContent(for:allDayEvent,zone:CivilDay.utc,persian:false).body == "Event reminder")
+        precondition(AgendaReminders.notificationContent(for:allDayEvent,zone:CivilDay.utc,persian:true).body == "یادآوری رویداد")
         let end = day.adding(7)
         timed.rule = RepeatRule(unit:.weekly,zoneID:"Asia/Tehran",through:end)
         precondition(timed.occurrence(on:end,defaultSkip:false) != nil)

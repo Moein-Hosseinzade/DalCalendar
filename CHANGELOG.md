@@ -2,6 +2,22 @@
 
 ---
 
+## 0.15.3 (build 42) — 2026-12-03
+
+### Added
+
+- Added a `UNUserNotificationCenterDelegate` so event and task reminders display banners and sound even while DalCalendar is active, and clicking a notification opens the calendar to that day.
+- Added an inline warning and **Open Notification Settings** button in the item editor when a reminder is enabled while macOS notifications for DalCalendar are disabled.
+
+### Modified
+
+- Explicitly set the Gregorian calendar on `UNCalendarNotificationTrigger` date components so reminders fire on time even when macOS is configured to the Persian calendar.
+- Updated notification banners to show the event or task title with its localized time/reminder subtitle, and fixed reminder defaults when switching between timed events and tasks.
+
+### Removed
+
+- Stopped silently scheduling pending reminders into Notification Center when macOS notification permission is denied.
+
 ## 0.15.2 (build 41) — 2026-12-03
 
 ### Added

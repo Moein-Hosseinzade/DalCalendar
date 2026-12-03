@@ -18,6 +18,7 @@ struct ItemEditor: View {
     @State private var titleSelection: TextSelection?
     @State private var placingInitialCaret = true
     @ObservedObject private var google = GoogleSync.shared
+    @ObservedObject private var reminders = AgendaReminders.shared
     @State private var upload = false
     let original: AgendaItem
     @State private var rangePrompt = false
@@ -86,10 +87,17 @@ struct ItemEditor: View {
         .environment(\.locale,Locale(identifier:opt.fa ? "fa_IR" : "en_US"))
          .onAppear {
             focus = true
+            if !opt.checkpoint { reminders.refreshAuthorization() }
             upload = item.uploadAccount != nil || (agenda.items.allSatisfy{$0.id != item.id} && UserDefaults.standard.bool(forKey:item.kind == .task ? "defaultGoogleTasks" : "defaultGoogleCalendar"))
+        }
+        .onReceive(NotificationCenter.default.publisher(for:NSApplication.didBecomeActiveNotification)) { _ in
+            if !opt.checkpoint { reminders.refreshAuthorization() }
         }
         .onChange(of:item.kind) { _,k in
             expandedTimeField = nil
+            if item.reminderMinutes != nil && timed {
+                item.reminderMinutes = k == .event ? 15 : 540
+            }
             upload = UserDefaults.standard.bool(forKey:k == .task ? "defaultGoogleTasks" : "defaultGoogleCalendar")
         }
         .onChange(of:item.rule?.unit) { _,u in if u != nil { upload = false } }
@@ -235,6 +243,7 @@ struct ItemEditor: View {
                 get:{ item.reminderMinutes != nil },
                 set:{
                     item.reminderMinutes = $0 ? (timed && item.kind == .event ? 15 : 540) : nil
+                    if $0 && !opt.checkpoint { reminders.refreshAuthorization() }
                     if !$0 { timeExpansion(.reminder).wrappedValue = false }
                 }
             ))
@@ -259,6 +268,21 @@ struct ItemEditor: View {
                         get:{ item.reminderMinutes ?? 540 },
                         set:{ item.reminderMinutes = $0 }
                     ))
+                }
+                if !opt.checkpoint && reminders.notificationsBlocked {
+                    Divider()
+                    VStack(alignment:.leading,spacing:6) {
+                        Text(opt.t("اعلان‌های DalCalendar در تنظیمات مک غیرفعال هستند.",
+                                   "Notifications for DalCalendar are disabled in System Settings."))
+                            .font(vaz(12))
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal:false,vertical:true)
+                        Button(opt.t("باز کردن تنظیمات اعلان‌ها","Open Notification Settings")) {
+                            AgendaReminders.openSystemNotificationSettings()
+                        }
+                        .controlSize(.small)
+                    }
+                    .frame(maxWidth:.infinity,alignment:.leading)
                 }
             }
         }

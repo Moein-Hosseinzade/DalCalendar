@@ -11,7 +11,7 @@ import CoreText
     private var settingsWindow: NSWindow?
     private var converter: NSWindow?
     private var editor: NSWindow?
-    private let reminders = AgendaReminders()
+    private let reminders = AgendaReminders.shared
     private var reminderDay: CivilDay?
     private var reminderZone: String?
     private var clock: Timer?
@@ -40,7 +40,15 @@ import CoreText
             }
         }
         options.applyAppearance()
-        if !checkpoint { SystemServices.shared.start(); GoogleSync.shared.start(agenda) }
+        if !checkpoint {
+            reminders.install { [weak self] day in
+                guard let self else { return }
+                self.nextSelection = day
+                if self.popover.isVisible { self.popover.dismiss() }
+                self.toggle()
+            }
+            SystemServices.shared.start(); GoogleSync.shared.start(agenda)
+        }
         status = NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
         status.button?.target = self
         status.button?.action = #selector(statusClicked(_:))
