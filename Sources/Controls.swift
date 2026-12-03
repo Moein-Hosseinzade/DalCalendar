@@ -682,6 +682,12 @@ struct Preferences: View {
                 }
                 VStack(alignment:.leading,spacing:4) {
                     HStack(spacing:7) {
+                        if let dotColor = updateStatusDotColor {
+                            Circle()
+                                .fill(dotColor)
+                                .frame(width:8,height:8)
+                                .accessibilityHidden(true)
+                        }
                         Text(updateStatusText)
                         if services.updateStatus == .checking {
                             ProgressView().controlSize(.small).accessibilityHidden(true)
@@ -726,6 +732,15 @@ struct Preferences: View {
         .labeledContentStyle(SettingsLabelStyle())
         .toggleStyle(SettingsSwitchStyle())
     }
+    private var updateStatusDotColor: Color? {
+        guard !opt.checkpoint, services.updatesEnabled else { return nil }
+        switch services.updateStatus {
+        case .available: return .red
+        case .current: return .green
+        case .idle, .checking, .noRelease, .failed: return nil
+        }
+    }
+
     private var updateStatusText: String {
         if opt.checkpoint { return opt.t("بررسی به‌روزرسانی در پیش‌نمایش غیرفعال است.","Update checks are disabled in preview.") }
         if !services.updatesEnabled { return opt.t("بررسی به‌روزرسانی خاموش است.","Update checks are off.") }

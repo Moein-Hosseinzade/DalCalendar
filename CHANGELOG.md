@@ -2,6 +2,20 @@
 
 ---
 
+## 0.15.2 (build 41) — 2026-12-03
+
+### Added
+
+- Added a red/green status dot before the update status text in **Settings → Updates** to indicate when a new version is available (red) or the app is up to date (green).
+
+### Modified
+
+- Updated `scripts/release_notes.py` to combine unpublished intermediate builds into a single unified list headed by `Changes since vX.Y.Z:`.
+
+### Removed
+
+- No removals.
+
 ## 0.15.1 (build 40) — 2026-12-03
 
 ### Added
