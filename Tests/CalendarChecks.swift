@@ -46,6 +46,63 @@ import Foundation
             ["1","Dec 1","2026/12/01","Tue 1","Tue Dec 1","Tue, Dec 1, 2026","Dec 1 · ۱۰ آذر"])
         precondition(formats.map { $0.display(decFirst,primary:.persian) } ==
             ["۱۰","۱۰ آذر","۱۴۰۵/۰۹/۱۰","سه‌شنبه ۱۰","سه‌شنبه ۱۰ آذر","سه‌شنبه ۱۰ آذر ۱۴۰۵","۱۰ آذر · Dec 1"])
-        print("36,526 civil dates matched; reference grid, holiday and Nowruz checks passed.")
+
+        func persianDay(_ y: Int, _ m: Int, _ d: Int) -> CivilDay {
+            CivilDay(CivilDay.calendar(.persian).date(from: DateComponents(year: y, month: m, day: d, hour: 12))!)
+        }
+
+        // 1404 official UT checks (including 30-day Safar Imam Reza and overlapping solar+lunar holidays).
+        let n1404_2 = occasions(persianDay(1404, 1, 2))
+        precondition(n1404_2.map(\.en) == ["Nowruz", "Martyrdom of Imam Ali"] && n1404_2.allSatisfy { $0.holiday && !$0.estimated })
+        precondition(occasions(persianDay(1404, 1, 12)).map(\.en) == ["Islamic Republic Day", "Eid al-Fitr holiday"])
+        precondition(occasions(persianDay(1404, 6, 2)).contains { $0.en == "Martyrdom of Imam Reza" && $0.holiday && !$0.estimated })
+        precondition(occasions(persianDay(1404, 12, 20)).contains { $0.en == "Martyrdom of Imam Ali" && $0.holiday && !$0.estimated })
+        precondition(occasions(persianDay(1404, 12, 29)).map(\.en) == ["Oil Nationalization Day", "Quds Day"])
+
+        // 1405 official UT checks: fixed 01/02 label, added Quds Day 12/14, exact 29-day Safar Imam Reza, non-holiday observances.
+        precondition(occasions(persianDay(1405, 1, 1)).map(\.en) == ["Nowruz", "Eid al-Fitr"])
+        let fitr2_1405 = occasions(persianDay(1405, 1, 2))
+        precondition(fitr2_1405.map(\.en) == ["Nowruz", "Eid al-Fitr holiday"] && fitr2_1405.allSatisfy { $0.holiday && !$0.estimated })
+        precondition(occasions(persianDay(1405, 3, 14)).map(\.en) == ["Death of Ayatollah Khomeini", "Eid al-Ghadir"])
+        precondition(occasions(persianDay(1405, 5, 22)).contains { $0.en == "Martyrdom of Imam Reza" && $0.holiday && !$0.estimated })
+        precondition(occasions(persianDay(1405, 9, 9)).map(\.en) == ["Birth of Fatima and Women's Day", "Persian Gulf Islands Day"])
+        precondition(!occasions(persianDay(1405, 9, 30)).contains { $0.holiday })
+        precondition(occasions(persianDay(1405, 12, 14)).contains { $0.en == "Quds Day" && $0.holiday && !$0.estimated })
+        precondition(occasions(persianDay(1405, 12, 19)).contains { $0.en == "Eid al-Fitr" && $0.holiday && !$0.estimated })
+        precondition(occasions(persianDay(1405, 12, 20)).contains { $0.en == "Eid al-Fitr holiday" && $0.holiday && !$0.estimated })
+
+        // 1406 official UT checks (verified against Calendar-1406-Edited.pdf).
+        let expected1406: [(Int, Int, String)] = [
+            (1, 1, "Nowruz"), (1, 4, "Nowruz"), (1, 12, "Islamic Republic Day"), (1, 13, "Nature Day"),
+            (1, 14, "Martyrdom of Imam Jafar al-Sadiq"), (2, 27, "Eid al-Adha"), (3, 4, "Eid al-Ghadir"),
+            (3, 14, "Death of Ayatollah Khomeini"), (3, 15, "15 Khordad uprising"),
+            (3, 24, "Tasua"), (3, 25, "Ashura"), (5, 3, "Arbaeen"),
+            (5, 11, "Death of the Prophet and martyrdom of Imam Hasan"), (5, 12, "Martyrdom of Imam Reza"),
+            (5, 20, "Martyrdom of Imam Hasan al-Askari"), (5, 29, "Birth of the Prophet and Imam Jafar al-Sadiq"),
+            (8, 11, "Martyrdom of Fatima"), (9, 21, "Birth of Imam Ali and Father's Day"),
+            (10, 5, "Mab’ath"), (10, 23, "Birth of Imam Mahdi"), (11, 22, "Revolution Day"),
+            (11, 28, "Martyrdom of Imam Ali"), (12, 6, "Quds Day"),
+            (12, 8, "Eid al-Fitr"), (12, 9, "Eid al-Fitr holiday"), (12, 29, "Oil Nationalization Day")
+        ]
+        for (m, d, title) in expected1406 {
+            let list = occasions(persianDay(1406, m, d))
+            precondition(list.contains { $0.en == title && $0.holiday && !$0.estimated },
+                         "Missing official 1406 holiday \(title) on 1406/\(m)/\(d)")
+        }
+
+        // Future and historical fallback years: fixed solar confirmed, lunar estimated via .islamicCivil, merged on overlap.
+        for py in [1403, 1407, 1408, 1430, 1460] {
+            precondition(occasions(persianDay(py, 1, 1)).contains { $0.en == "Nowruz" && $0.holiday && !$0.estimated }, "\(py) Nowruz")
+            precondition(occasions(persianDay(py, 9, 30)).contains { $0.en == "Yalda Night" && !$0.holiday && !$0.estimated }, "\(py) Yalda")
+            precondition(occasions(persianDay(py, 12, 29)).contains { $0.en == "Oil Nationalization Day" && $0.holiday && !$0.estimated }, "\(py) Oil Day")
+        }
+        let overlap1407 = occasions(persianDay(1407, 3, 14))
+        precondition(overlap1407.contains { $0.en == "Death of Ayatollah Khomeini" && $0.holiday && !$0.estimated })
+        precondition(overlap1407.contains { $0.en == "Ashura" && $0.holiday && $0.estimated })
+        precondition(occasions(persianDay(1430, 3, 19)).contains { $0.en == "Quds Day" && $0.holiday && $0.estimated })
+        precondition(occasions(persianDay(1430, 6, 4)).contains { $0.en == "Eid al-Ghadir" && $0.holiday && $0.estimated })
+        precondition(occasions(persianDay(1430, 8, 13)).contains { $0.en == "Martyrdom of Imam Reza" && $0.holiday && $0.estimated })
+        precondition(occasions(persianDay(1403, 1, 22)).contains { $0.en == "Eid al-Fitr" && $0.holiday && $0.estimated })
+        print("36,526 civil dates matched; reference grid, official 1404–1406 & all-year holiday checks passed.")
     }
 }

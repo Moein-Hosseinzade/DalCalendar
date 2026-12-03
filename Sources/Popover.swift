@@ -187,7 +187,7 @@ struct CalendarPanel: View {
     }
     var agendaView: some View {
         let gridHeight = CGFloat(selected.grid(primary).count / 7) * 44
-        let room = max(75,heightLimit - gridHeight - 213)
+        let room = max(60,heightLimit - gridHeight - 213)
         return ViewThatFits(in:.vertical) {
             agendaContent.fixedSize(horizontal:false,vertical:true)
             ScrollView { agendaContent }.frame(height:room)

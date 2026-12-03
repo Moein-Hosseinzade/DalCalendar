@@ -25,6 +25,13 @@ struct MenuPopupPlacement {
     func pointerX(in frame: CGRect) -> CGFloat {
         min(max(button.midX - frame.minX, 20), frame.width - 20)
     }
+
+    static func shouldDismissOnClick(at point: CGPoint, popupFrame: CGRect, anchorFrame: CGRect?, keepOpen: Bool) -> Bool {
+        guard !keepOpen else { return false }
+        if popupFrame.contains(point) { return false }
+        if let anchorFrame, anchorFrame.contains(point) { return false }
+        return true
+    }
 }
 
 final class PopupGlass: NSVisualEffectView {
@@ -86,6 +93,11 @@ private final class MenuPopupViewport: NSView {
     private weak var anchor: NSStatusBarButton?
     private var escapeHotKey: EventHotKeyRef?
     private var escapeHandler: EventHandlerRef?
+    private var globalClickMonitor: Any?
+    private var localClickMonitor: Any?
+    var keepOpen = true {
+        didSet { if isVisible { updateOutsideClickMonitors() } }
+    }
     private static let escapeID = EventHotKeyID(signature:0x44414C43,id:1)
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
@@ -119,7 +131,8 @@ private final class MenuPopupViewport: NSView {
         return MenuPopupPlacement(button:rect,visible:screen.visibleFrame,scale:screen.backingScaleFactor)
     }
 
-    func present(at button: NSStatusBarButton, content: (CGFloat) -> CalendarPanel) {
+    func present(at button: NSStatusBarButton, keepOpen: Bool = true, content: (CGFloat) -> CalendarPanel) {
+        self.keepOpen = keepOpen
         anchor = button
         guard let p = placement(for:button) else { anchor = nil; return }
         let limit = p.availableHeight - p.pointerHeight
@@ -163,6 +176,47 @@ private final class MenuPopupViewport: NSView {
         viewport.addSubview(host.view)
         makeKeyAndOrderFront(nil)
         registerEscape()
+        updateOutsideClickMonitors()
+    }
+
+    private func updateOutsideClickMonitors() {
+        removeOutsideClickMonitors()
+        guard isVisible, !keepOpen else { return }
+        let mask: NSEvent.EventTypeMask = [.leftMouseDown,.rightMouseDown,.otherMouseDown]
+        globalClickMonitor = NSEvent.addGlobalMonitorForEvents(matching:mask) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.isVisible else { return }
+                if MenuPopupPlacement.shouldDismissOnClick(at:NSEvent.mouseLocation,
+                                                           popupFrame:self.frame,
+                                                           anchorFrame:self.anchorBounds,
+                                                           keepOpen:self.keepOpen) {
+                    self.dismiss()
+                }
+            }
+        }
+        localClickMonitor = NSEvent.addLocalMonitorForEvents(matching:mask) { [weak self] event in
+            guard let self, self.isVisible else { return event }
+            if event.window === self { return event }
+            if let level = event.window?.level, level.rawValue >= NSWindow.Level.popUpMenu.rawValue { return event }
+            if MenuPopupPlacement.shouldDismissOnClick(at:NSEvent.mouseLocation,
+                                                       popupFrame:self.frame,
+                                                       anchorFrame:self.anchorBounds,
+                                                       keepOpen:self.keepOpen) {
+                self.dismiss()
+            }
+            return event
+        }
+    }
+
+    private func removeOutsideClickMonitors() {
+        if let globalClickMonitor {
+            NSEvent.removeMonitor(globalClickMonitor)
+            self.globalClickMonitor = nil
+        }
+        if let localClickMonitor {
+            NSEvent.removeMonitor(localClickMonitor)
+            self.localClickMonitor = nil
+        }
     }
 
     // The panel stays visible without keyboard focus, so use a scoped hot key.
@@ -203,6 +257,7 @@ private final class MenuPopupViewport: NSView {
     override func cancelOperation(_ sender: Any?) { dismiss() }
     func dismiss() {
         heightTransition.cancel()
+        removeOutsideClickMonitors()
         unregisterEscape()
         anchor = nil
         orderOut(nil)

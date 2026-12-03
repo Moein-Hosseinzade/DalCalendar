@@ -106,6 +106,7 @@ struct AgendaItem: Identifiable, Codable, Equatable {
     @Published var menuBarDateFormat: MenuBarDateFormat { didSet { save(menuBarDateFormat.rawValue,"menuBarDateFormat") } }
     @Published var menuBarAgendaIndicator: MenuBarAgendaIndicator { didSet { save(menuBarAgendaIndicator.rawValue,"menuBarAgendaIndicator") } }
     @Published var countdownColor: CountdownColor { didSet { save(countdownColor.rawValue,"countdownColor") } }
+    @Published var keepPopupOpen: Bool { didSet { save(keepPopupOpen,"keepPopupOpen") } }
     @Published var secondary: Bool { didSet { save(secondary,"secondary") } }
     @Published var tehran: Bool { didSet { save(tehran,"tehran") } }
     @Published var names: Bool { didSet { save(names,"names") } }
@@ -134,6 +135,7 @@ struct AgendaItem: Identifiable, Codable, Equatable {
         menuBarDateFormat = checkpoint ? .day : d.string(forKey:"menuBarDateFormat").flatMap(MenuBarDateFormat.init(rawValue:)) ?? .day
         menuBarAgendaIndicator = checkpoint ? .doubleDot : d.string(forKey:"menuBarAgendaIndicator").flatMap(MenuBarAgendaIndicator.init(rawValue:)) ?? .doubleDot
         countdownColor = checkpoint ? .cobalt : d.string(forKey:"countdownColor").flatMap(CountdownColor.init(rawValue:)) ?? .cobalt
+        keepPopupOpen = checkpoint || (d.object(forKey:"keepPopupOpen") as? Bool ?? true)
         secondary = checkpoint || (d.object(forKey:"secondary") as? Bool ?? true)
         tehran = d.bool(forKey:"tehran")
         names = d.object(forKey:"names") as? Bool ?? true
@@ -158,6 +160,7 @@ struct LocalBackup: Codable {
     let menuBarDateFormat: MenuBarDateFormat?
     let menuBarAgendaIndicator: MenuBarAgendaIndicator?
     let countdownColor: CountdownColor?
+    let keepPopupOpen: Bool?
     let version: Int
     let items: [AgendaItem]
     let language, appearance: String
@@ -170,6 +173,7 @@ struct LocalBackup: Codable {
         menuBarDateFormat = o.menuBarDateFormat
         menuBarAgendaIndicator = o.menuBarAgendaIndicator
         countdownColor = o.countdownColor
+        keepPopupOpen = o.keepPopupOpen
         persianPrimary = o.persianPrimary; secondary = o.secondary; tehran = o.tehran
         names = o.names; religious = o.religious; cultural = o.cultural
         followRegion = o.followRegion; us = o.us; ca = o.ca
@@ -194,6 +198,7 @@ struct LocalBackup: Codable {
         if let menuBarDateFormat { o.menuBarDateFormat = menuBarDateFormat }
         if let menuBarAgendaIndicator { o.menuBarAgendaIndicator = menuBarAgendaIndicator }
         if let countdownColor { o.countdownColor = countdownColor }
+        if let keepPopupOpen { o.keepPopupOpen = keepPopupOpen }
         o.secondary = secondary; o.tehran = tehran; o.names = names; o.religious = religious
         o.cultural = cultural; o.followRegion = followRegion; o.us = us; o.ca = ca
     }

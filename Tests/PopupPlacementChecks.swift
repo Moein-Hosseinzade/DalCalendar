@@ -61,6 +61,15 @@ import SwiftUI
             precondition(CGFloat(size.height) <= limit,"Agenda exceeds screen height")
             precondition(size.width == 358)
         }
-        print("Popup top stays below the menu bar across opening, growth, shrinking, and three screen layouts. Date and time pickers prefer the left and bottom edges; busy ۲ دی agenda fits.")
+        let popupRect = CGRect(x:100,y:200,width:358,height:420)
+        let anchorRect = CGRect(x:260,y:625,width:28,height:22)
+        let insidePoint = CGPoint(x:150,y:300)
+        let anchorPoint = CGPoint(x:270,y:635)
+        let outsidePoint = CGPoint(x:20,y:20)
+        precondition(!MenuPopupPlacement.shouldDismissOnClick(at:outsidePoint,popupFrame:popupRect,anchorFrame:anchorRect,keepOpen:true))
+        precondition(!MenuPopupPlacement.shouldDismissOnClick(at:insidePoint,popupFrame:popupRect,anchorFrame:anchorRect,keepOpen:false))
+        precondition(!MenuPopupPlacement.shouldDismissOnClick(at:anchorPoint,popupFrame:popupRect,anchorFrame:anchorRect,keepOpen:false))
+        precondition(MenuPopupPlacement.shouldDismissOnClick(at:outsidePoint,popupFrame:popupRect,anchorFrame:anchorRect,keepOpen:false))
+        print("Popup top stays below the menu bar across opening, growth, shrinking, and three screen layouts. Date and time pickers prefer the left and bottom edges; busy ۲ دی agenda fits; outside-click dismiss policy verified.")
     }
 }

@@ -17,6 +17,7 @@ import CoreText
     private var clock: Timer?
     private var lastIndicator: (style: MenuBarAgendaIndicator, summary: AgendaIndicatorSummary, persian: Bool)?
     private var statusPreferences: AnyCancellable?
+    private var popupPreference: AnyCancellable?
     private var nextSelection: CivilDay?
     private lazy var options = Options(checkpoint:checkpoint)
     private lazy var agenda: Agenda = {
@@ -58,6 +59,10 @@ import CoreText
                 // Published properties emit before assignment.
                 DispatchQueue.main.async { self?.refreshStatus() }
             }
+        popover.keepOpen = options.keepPopupOpen
+        popupPreference = options.$keepPopupOpen.dropFirst().sink { [weak self] keep in
+            DispatchQueue.main.async { self?.popover.keepOpen = keep }
+        }
         clock = Timer.scheduledTimer(withTimeInterval:15,repeats:true) { [weak self] _ in MainActor.assumeIsolated { self?.refreshStatus() } }
         if checkpoint || CommandLine.arguments.contains("--open") { DispatchQueue.main.async { self.toggle() } }
     }
@@ -103,7 +108,6 @@ import CoreText
         add(options.t("کار یا رویداد جدید","New Task or Event"),#selector(newAgendaItem))
         add(options.t("تبدیل تاریخ","Convert Date"),#selector(convertToday))
         menu.addItem(.separator())
-        add(options.t("درباره","About"),#selector(showAbout))
         add(options.t("تنظیمات","Settings"),#selector(showSettings),key:",")
         let updates = SystemServices.shared
         let updateTitle: String
@@ -113,6 +117,7 @@ import CoreText
             updateTitle = options.t("بررسی به‌روزرسانی","Check for Updates")
         }
         add(updateTitle,#selector(checkUpdates),enabled:updates.updatesEnabled && !checkpoint)
+        add(options.t("درباره","About"),#selector(showAbout))
         menu.addItem(.separator())
         add(options.t("خروج","Quit"),#selector(quit),key:"q")
 
@@ -133,7 +138,7 @@ import CoreText
     @objc func toggle() {
         if popover.isVisible { popover.dismiss(); return }
         guard let button = status.button else { return }
-        popover.present(at:button) { limit in
+        popover.present(at:button,keepOpen:options.keepPopupOpen) { limit in
             CalendarPanel(options,agenda,limit:limit,initialDay:nextSelection,about:{ self.openSettings(.about) },convert:openConverter,prefs:{ self.openSettings(.general) },edit:openEditor)
         }
         nextSelection = nil

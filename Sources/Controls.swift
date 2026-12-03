@@ -578,6 +578,14 @@ struct Preferences: View {
                     Text(opt.t("روشن","Light")).tag("light"); Text(opt.t("تیره","Dark")).tag("dark")
                 }
             }
+            SettingsGroup(opt.t("پنجرهٔ تقویم","Calendar popup")) {
+                Toggle(opt.t("باز ماندن پنجره هنگام کلیک در بیرون","Keep popup open when clicking outside"),isOn:$opt.keepPopupOpen)
+                Text(opt.t("وقتی خاموش باشد، با کلیک در بیرون از تقویم پنجره بسته می‌شود. وقتی روشن باشد، با کلیک دوباره روی آیکون نوار منو یا کلید Esc بسته می‌شود.",
+                           "When off, clicking outside the calendar closes the popup. When on, click the menu bar icon again or press Esc to close it."))
+                    .font(vaz(12))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal:false,vertical:true)
+            }
             SettingsGroup(opt.t("راه‌اندازی","Startup")) {
                 Toggle(opt.t("اجرا هنگام ورود به مک","Open DalCalendar at login"),isOn:Binding(
                     get:{ services.loginStatus == .enabled || services.loginStatus == .requiresApproval },set:services.login))

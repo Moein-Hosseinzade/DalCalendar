@@ -2,6 +2,24 @@
 
 ---
 
+## 0.15.0 (build 39) — 2026-12-03
+
+### Added
+
+- Added official University of Tehran Calendar Center (`calendar.ut.ac.ir`) Iranian Hijri holiday tables for ۱۴۰۴–۱۴۰۶ (including all confirmed ۱۴۰۶ dates from `Calendar-1406-Edited.pdf`).
+- Added missing official Iranian holidays across all years: Martyrdom of Imam Reza (last day of Safar, 29 or 30), Quds Day (last Friday of Ramadan), and all fixed Persian solar holidays and observances outside ۱۴۰۵.
+- Added a General settings toggle (**Keep popup open when clicking outside**) to choose whether clicking outside the calendar popup keeps it open or dismisses it, saved in preferences and local backups.
+
+### Modified
+
+- Fixed the ۱۴۰۵/۰۱/۰۲ second-day Eid al-Fitr label (`تعطیل عید فطر` / `Eid al-Fitr holiday`) and merged overlapping solar and lunar occasions on the same day.
+- Switched unconfirmed-year lunar holiday calculation from `.islamicUmmAlQura` to `.islamicCivil`, enabled holiday highlighting across all years, and removed the ۱۴۰۵–۱۴۵۵ year limit.
+- Moved **About** (`درباره`) after **Check for Updates** (`بررسی به‌روزرسانی`) in the menu bar right-click menu.
+
+### Removed
+
+- Removed the hardcoded ۱۴۰۵-only holiday switch and the ۱۴۰۶–۱۴۵۵ range restriction that dropped holidays in earlier and later years.
+
 ## 0.14.0 (build 38) — 2026-12-02
 
 ### Added

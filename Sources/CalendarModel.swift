@@ -114,53 +114,146 @@ enum MenuBarDateFormat: String, CaseIterable, Codable {
     }
 }
 
-struct Occasion {
+struct Occasion: Equatable {
     let fa: String
     let en: String
     var religious = false
     var holiday = true
     var estimated = false
 }
-// 1405 annual edition, with selected non-holiday observances for the checkpoint months.
+
+struct IranianHijriDate: Equatable {
+    let year: Int
+    let month: Int
+    let day: Int
+    let monthLength: Int
+    let estimated: Bool
+}
+
+// Official Iranian Hijri month lengths from the University of Tehran Calendar Center
+// (https://calendar.ut.ac.ir) covering Persian years 1404–1406 (1406 verified against
+// Calendar-1406-Edited.pdf). Years outside the published editions fall back to
+// Foundation's civil tabular Islamic calendar (.islamicCivil) and are marked estimated.
+private enum IranianHijri {
+    // Anchor: 1 Ramadan 1446 = 12 Esfand 1403 = 2025-03-02.
+    static let anchor = CivilDay(2025, 3, 2)
+    static let anchorYear = 1446
+    static let anchorMonth = 9
+    // Last day covered by the published 1406 annual edition: 29 Esfand 1406 = 22 Shawwal 1449.
+    static let confirmedStart = CivilDay(2025, 3, 21) // 1 Farvardin 1404
+    static let confirmedEnd = CivilDay(2028, 3, 19)   // 29 Esfand 1406
+
+    // Consecutive month lengths starting at 1446/09 (Ramadan 1446) through 1449/10 (Shawwal 1449).
+    static let officialMonthLengths: [Int] = [
+        // 1446: Ramadan..Dhu al-Hijjah (1404/01–04)
+        29, 29, 29, 30,
+        // 1447: Muharram..Dhu al-Hijjah (1404/04–1405/03)
+        29, 30, 30, 29, 30, 30, 30, 29, 30, 29, 29, 29,
+        // 1448: Muharram..Dhu al-Hijjah (1405/03–1406/03)
+        30, 29, 30, 29, 30, 30, 30, 29, 30, 29, 30, 29,
+        // 1449: Muharram..Shawwal (1406/03–1406/12; Shawwal 1449 seamlessly joins .islamicCivil)
+        30, 29, 29, 30, 29, 30, 30, 29, 30, 29
+    ]
+
+    static func date(for day: CivilDay) -> IranianHijriDate {
+        if day >= confirmedStart && day <= confirmedEnd {
+            let offset = Int(round(day.noon.timeIntervalSince(anchor.noon) / 86400))
+            var remaining = offset
+            var y = anchorYear
+            var m = anchorMonth
+            for length in officialMonthLengths {
+                if remaining < length {
+                    return IranianHijriDate(year: y, month: m, day: remaining + 1, monthLength: length, estimated: false)
+                }
+                remaining -= length
+                m += 1
+                if m > 12 { m = 1; y += 1 }
+            }
+        }
+        let cal = CivilDay.calendar(.islamicCivil)
+        let parts = cal.dateComponents([.year, .month, .day], from: day.noon)
+        let length = cal.range(of: .day, in: .month, for: day.noon)?.count ?? 30
+        return IranianHijriDate(
+            year: parts.year ?? 0,
+            month: parts.month ?? 0,
+            day: parts.day ?? 0,
+            monthLength: length,
+            estimated: true
+        )
+    }
+}
+
+private let lunarHolidayNames: [Int: (String, String)] = [
+    109: ("تاسوعا", "Tasua"),
+    110: ("عاشورا", "Ashura"),
+    220: ("اربعین", "Arbaeen"),
+    228: ("رحلت پیامبر و شهادت امام حسن", "Death of the Prophet and martyrdom of Imam Hasan"),
+    308: ("شهادت امام حسن عسکری", "Martyrdom of Imam Hasan al-Askari"),
+    317: ("ولادت پیامبر و امام جعفر صادق", "Birth of the Prophet and Imam Jafar al-Sadiq"),
+    603: ("شهادت حضرت فاطمه زهرا", "Martyrdom of Fatima"),
+    713: ("ولادت امام علی (ع) و روز پدر", "Birth of Imam Ali and Father's Day"),
+    727: ("مبعث پیامبر (ص)", "Mab’ath"),
+    815: ("نیمهٔ شعبان", "Birth of Imam Mahdi"),
+    921: ("شهادت امام علی", "Martyrdom of Imam Ali"),
+    1001: ("عید فطر", "Eid al-Fitr"),
+    1002: ("تعطیل عید فطر", "Eid al-Fitr holiday"),
+    1025: ("شهادت امام جعفر صادق", "Martyrdom of Imam Jafar al-Sadiq"),
+    1210: ("عید قربان", "Eid al-Adha"),
+    1218: ("عید غدیر", "Eid al-Ghadir")
+]
+
+private let lunarObservanceNames: [Int: (String, String)] = [
+    620: ("ولادت حضرت فاطمه زهرا و روز زن", "Birth of Fatima and Women's Day"),
+    725: ("شهادت امام موسی کاظم (ع)", "Martyrdom of Imam Musa al-Kazim")
+]
+
 func occasions(_ day: CivilDay) -> [Occasion] {
     let p = day.parts(.persian)
-    guard p.year == 1405 else {
-        guard let year = p.year, (1406...1455).contains(year) else { return [] }
-        let lunar = day.parts(.islamicUmmAlQura)
-        guard let name = estimatedLunarNames[(lunar.month ?? 0)*100 + (lunar.day ?? 0)] else { return [] }
-        return [.init(fa:name.0,en:name.1,religious:true,holiday:false,estimated:true)]
+    guard let month = p.month, let dayOfMonth = p.day, let weekday = p.weekday else { return [] }
+    var solarHolidays: [Occasion] = []
+    var solarObservances: [Occasion] = []
+    switch (month, dayOfMonth) {
+    case (1, 1), (1, 2), (1, 3), (1, 4):
+        solarHolidays.append(.init(fa: "نوروز", en: "Nowruz"))
+    case (1, 12):
+        solarHolidays.append(.init(fa: "روز جمهوری اسلامی", en: "Islamic Republic Day"))
+    case (1, 13):
+        solarHolidays.append(.init(fa: "روز طبیعت", en: "Nature Day"))
+    case (3, 14):
+        solarHolidays.append(.init(fa: "رحلت امام خمینی", en: "Death of Ayatollah Khomeini"))
+    case (3, 15):
+        solarHolidays.append(.init(fa: "قیام ۱۵ خرداد", en: "15 Khordad uprising"))
+    case (9, 9):
+        solarObservances.append(.init(fa: "روز جزایر سه‌گانهٔ خلیج فارس", en: "Persian Gulf Islands Day", holiday: false))
+    case (9, 30):
+        solarObservances.append(.init(fa: "شب یلدا", en: "Yalda Night", holiday: false))
+    case (11, 22):
+        solarHolidays.append(.init(fa: "پیروزی انقلاب اسلامی", en: "Revolution Day"))
+    case (12, 29):
+        solarHolidays.append(.init(fa: "ملی شدن صنعت نفت", en: "Oil Nationalization Day"))
+    default:
+        break
     }
-    switch (p.month!,p.day!) {
-    case (1,1),(1,2): return [.init(fa:"نوروز",en:"Nowruz"),.init(fa:"عید فطر",en:"Eid al-Fitr",religious:true)]
-    case (1,3),(1,4): return [.init(fa:"نوروز",en:"Nowruz")]
-    case (3,14): return [.init(fa:"رحلت امام خمینی",en:"Death of Ayatollah Khomeini"),.init(fa:"عید غدیر",en:"Eid al-Ghadir",religious:true)]
-    case (1,12): return [.init(fa:"روز جمهوری اسلامی",en:"Islamic Republic Day",religious:false)]
-    case (1,13): return [.init(fa:"روز طبیعت",en:"Nature Day",religious:false)]
-    case (1,25): return [.init(fa:"شهادت امام جعفر صادق",en:"Martyrdom of Imam Jafar al-Sadiq",religious:true)]
-    case (3,6): return [.init(fa:"عید قربان",en:"Eid al-Adha",religious:true)]
-    case (3,15): return [.init(fa:"قیام ۱۵ خرداد",en:"15 Khordad uprising",religious:false)]
-    case (4,3): return [.init(fa:"تاسوعا",en:"Tasua",religious:true)]
-    case (4,4): return [.init(fa:"عاشورا",en:"Ashura",religious:true)]
-    case (5,13): return [.init(fa:"اربعین",en:"Arbaeen",religious:true)]
-    case (5,21): return [.init(fa:"رحلت پیامبر و شهادت امام حسن",en:"Death of the Prophet and martyrdom of Imam Hasan",religious:true)]
-    case (5,22): return [.init(fa:"شهادت امام رضا",en:"Martyrdom of Imam Reza",religious:true)]
-    case (5,30): return [.init(fa:"شهادت امام حسن عسکری",en:"Martyrdom of Imam Hasan al-Askari",religious:true)]
-    case (6,8): return [.init(fa:"ولادت پیامبر و امام جعفر صادق",en:"Birth of the Prophet and Imam Jafar al-Sadiq",religious:true)]
-    case (8,22): return [.init(fa:"شهادت حضرت فاطمه زهرا",en:"Martyrdom of Fatima",religious:true)]
-    case (11,4): return [.init(fa:"نیمهٔ شعبان",en:"Birth of Imam Mahdi",religious:true)]
-    case (11,22): return [.init(fa:"پیروزی انقلاب اسلامی",en:"Revolution Day",religious:false)]
-    case (12,9): return [.init(fa:"شهادت امام علی",en:"Martyrdom of Imam Ali",religious:true)]
-    case (12,19): return [.init(fa:"عید فطر",en:"Eid al-Fitr",religious:true)]
-    case (12,20): return [.init(fa:"تعطیل عید فطر",en:"Eid al-Fitr holiday",religious:true)]
-    case (12,29): return [.init(fa:"ملی شدن صنعت نفت",en:"Oil Nationalization Day",religious:false)]
-    case (9,9): return [.init(fa:"ولادت حضرت فاطمه زهرا و روز زن", en:"Birth of Fatima and Women's Day", religious:true, holiday:false),
-                        .init(fa:"روز جزایر سه‌گانهٔ خلیج فارس", en:"Persian Gulf Islands Day", holiday:false)]
-    case (9,30): return [.init(fa:"شب یلدا",en:"Yalda Night",holiday:false)]
-    case (10,2): return [.init(fa:"ولادت امام علی (ع) و روز پدر",en:"Birth of Imam Ali and Father's Day",religious:true)]
-    case (10,14): return [.init(fa:"شهادت امام موسی کاظم (ع)",en:"Martyrdom of Imam Musa al-Kazim",religious:true,holiday:false)]
-    case (10,16): return [.init(fa:"مبعث پیامبر (ص)",en:"Mab’ath",religious:true)]
-    default: return []
+
+    let lunar = IranianHijri.date(for: day)
+    let lunarKey = lunar.month * 100 + lunar.day
+    var lunarOccasions: [Occasion] = []
+    if let name = lunarHolidayNames[lunarKey] {
+        lunarOccasions.append(.init(fa: name.0, en: name.1, religious: true, holiday: true, estimated: lunar.estimated))
     }
+    // Martyrdom of Imam Reza falls on the last day of Safar (29 or 30 Safar).
+    if lunar.month == 2 && lunar.day == lunar.monthLength {
+        lunarOccasions.append(.init(fa: "شهادت امام رضا", en: "Martyrdom of Imam Reza", religious: true, holiday: true, estimated: lunar.estimated))
+    }
+    // Quds Day falls on the last Friday of Ramadan.
+    if lunar.month == 9 && weekday == 6 && lunar.day + 7 > lunar.monthLength {
+        lunarOccasions.append(.init(fa: "روز جهانی قدس", en: "Quds Day", religious: true, holiday: true, estimated: lunar.estimated))
+    }
+    if let name = lunarObservanceNames[lunarKey] {
+        lunarOccasions.append(.init(fa: name.0, en: name.1, religious: true, holiday: false, estimated: lunar.estimated))
+    }
+
+    return solarHolidays + lunarOccasions + solarObservances
 }
 
 struct RegionalHoliday {
@@ -195,17 +288,3 @@ func regionalHolidays(_ d: CivilDay, regions: Set<String>) -> [RegionalHoliday] 
         return .init(region:region,fa:name.0,en:name.1)
     }
 }
-
-// Month/day estimates are displayed until an Iranian annual edition confirms the date.
-private let estimatedLunarNames: [Int:(String,String)] = [
-    109:("تاسوعا","Tasua"),110:("عاشورا","Ashura"),220:("اربعین","Arbaeen"),
-    228:("رحلت پیامبر و شهادت امام حسن","Death of the Prophet and martyrdom of Imam Hasan"),
-    308:("شهادت امام حسن عسکری","Martyrdom of Imam Hasan al-Askari"),
-    317:("ولادت پیامبر و امام جعفر صادق","Birth of the Prophet and Imam Jafar al-Sadiq"),
-    603:("شهادت حضرت فاطمه زهرا","Martyrdom of Fatima"),
-    713:("ولادت امام علی","Birth of Imam Ali"),727:("مبعث پیامبر","Mab’ath"),
-    815:("نیمهٔ شعبان","Birth of Imam Mahdi"),921:("شهادت امام علی","Martyrdom of Imam Ali"),
-    1001:("عید فطر","Eid al-Fitr"),1002:("تعطیل عید فطر","Eid al-Fitr holiday"),
-    1025:("شهادت امام جعفر صادق","Martyrdom of Imam Jafar al-Sadiq"),
-    1210:("عید قربان","Eid al-Adha"),1218:("عید غدیر","Eid al-Ghadir")
-]
