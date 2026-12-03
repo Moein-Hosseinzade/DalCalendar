@@ -18,13 +18,9 @@ enum CalendarGridNavigation {
         case .right:
             return selected.adding(-1)
         case .up:
-            let days = selected.grid(primary)
-            guard let index = days.firstIndex(of:selected), index >= 7 else { return selected }
-            return days[index - 7]
+            return selected.adding(-7)
         case .down:
-            let days = selected.grid(primary)
-            guard let index = days.firstIndex(of:selected), index + 7 < days.count else { return selected }
-            return days[index + 7]
+            return selected.adding(7)
         }
     }
 }

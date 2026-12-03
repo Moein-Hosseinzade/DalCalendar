@@ -75,18 +75,20 @@ import SwiftUI
         let azar12 = CivilDay(2026,12,3)
         let azar5 = CalendarGridNavigation.nextDay(from:azar12,today:azar12,primary:.persian,key:.up)
         precondition(azar5 == CivilDay(2026,11,26))
-        // First row stops on Up.
-        precondition(CalendarGridNavigation.nextDay(from:azar5,today:azar12,primary:.persian,key:.up) == azar5)
+        // First row Up moves to previous month, same weekday column (5 Azar -> 28 Aban).
+        let aban28 = CalendarGridNavigation.nextDay(from:azar5,today:azar12,primary:.persian,key:.up)
+        precondition(aban28 == CivilDay(2026,11,19) && aban28.parts(.persian).month == 8 && aban28.parts(.persian).day == 28 && aban28.parts(.persian).weekday == azar5.parts(.persian).weekday)
         // Up onto dimmed cell (7 Azar -> 30 Aban) switches to previous month.
         let azar7 = CivilDay(2026,11,28)
         let aban30 = CalendarGridNavigation.nextDay(from:azar7,today:azar12,primary:.persian,key:.up)
         precondition(aban30 == CivilDay(2026,11,21) && aban30.parts(.persian).month == 8 && aban30.parts(.persian).day == 30)
-        // Down onto dimmed cell (26 Azar -> 3 Dey) switches to next month; last row stops on Down.
+        // Down onto dimmed cell (26 Azar -> 3 Dey) and last row Down (28 Azar -> 5 Dey) move to next month, same column.
         let azar26 = CivilDay(2026,12,17)
         let dey3 = CalendarGridNavigation.nextDay(from:azar26,today:azar12,primary:.persian,key:.down)
         precondition(dey3 == CivilDay(2026,12,24) && dey3.parts(.persian).month == 10 && dey3.parts(.persian).day == 3)
         let azar28 = CivilDay(2026,12,19)
-        precondition(CalendarGridNavigation.nextDay(from:azar28,today:azar12,primary:.persian,key:.down) == azar28)
+        let dey5 = CalendarGridNavigation.nextDay(from:azar28,today:azar12,primary:.persian,key:.down)
+        precondition(dey5 == CivilDay(2026,12,26) && dey5.parts(.persian).month == 10 && dey5.parts(.persian).day == 5 && dey5.parts(.persian).weekday == azar28.parts(.persian).weekday)
         // Left = visually left (+1 day), wrapping last day of month -> first day of next month.
         precondition(CalendarGridNavigation.nextDay(from:azar12,today:azar12,primary:.persian,key:.left) == CivilDay(2026,12,4))
         let azar30 = CivilDay(2026,12,21)

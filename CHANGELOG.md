@@ -2,6 +2,21 @@
 
 ---
 
+## 1.1.1 (build 51) — 2026-12-03
+
+### Added
+
+- No additions.
+
+### Modified
+
+- Updated **Up** and **Down** arrow keyboard navigation on the popup month grid (`Popover.swift`) so pressing Up on the first row or Down on the last row continues seamlessly into the previous or next month in the same weekday column (`-7` / `+7` days).
+- Updated `CalendarGridNavigation` unit tests in `Tests/PopupPlacementChecks.swift` for cross-month Up/Down navigation.
+
+### Removed
+
+- No removals.
+
 ## 1.1.0 (build 50) — 2026-12-03
 
 ### Added
