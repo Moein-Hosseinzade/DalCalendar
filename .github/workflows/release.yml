@@ -4,9 +4,15 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v1.0.2; leave blank to use Info.plist version)'
+        required: false
+        type: string
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ github.event_name == 'workflow_dispatch' && (inputs.tag || github.ref) || github.ref }}
   cancel-in-progress: false
 
 permissions:
@@ -14,15 +20,16 @@ permissions:
 
 jobs:
   release:
-    if: github.event.created
+    if: github.event_name == 'workflow_dispatch' || github.event.created
     runs-on: xcode-27
     timeout-minutes: 25
     env:
-      RELEASE_TAG: ${{ github.ref_name }}
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
     steps:
-      - name: Check out tagged source
+      - name: Check out release source
         uses: actions/checkout@v6
         with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && (inputs.tag || github.ref) || github.ref }}
           persist-credentials: false
 
       - name: Validate release metadata
@@ -31,9 +38,13 @@ jobs:
           set -euo pipefail
           version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Info.plist)
           build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Info.plist)
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" && -z "$RELEASE_TAG" ]]; then
+            RELEASE_TAG="v$version"
+            echo "RELEASE_TAG=$RELEASE_TAG" >> "$GITHUB_ENV"
+          fi
           if [[ ! "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ||
                 "$RELEASE_TAG" != "v$version" || ! "$build" =~ ^[1-9][0-9]*$ ]]; then
-            echo "::error::Push a vX.Y.Z tag matching Info.plist with a positive build number."
+            echo "::error::Release tag must be vX.Y.Z matching Info.plist with a positive build number."
             exit 1
           fi
 
@@ -94,8 +105,13 @@ jobs:
             python3 scripts/release_notes.py "$RELEASE_TAG" CHANGELOG.md > "$notes"
 
           if [[ "$is_draft" != true ]]; then
-            gh release create "$RELEASE_TAG" --verify-tag --draft \
-              --title "DalCalendar $RELEASE_TAG" --notes-file "$notes"
+            if gh api "repos/{owner}/{repo}/git/ref/tags/$RELEASE_TAG" >/dev/null 2>&1; then
+              gh release create "$RELEASE_TAG" --verify-tag --draft \
+                --title "DalCalendar $RELEASE_TAG" --notes-file "$notes"
+            else
+              gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --draft \
+                --title "DalCalendar $RELEASE_TAG" --notes-file "$notes"
+            fi
           fi
 
           gh release upload "$RELEASE_TAG" --clobber "build/$DMG_NAME" "build/$DMG_NAME.sha256"
