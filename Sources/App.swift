@@ -9,6 +9,7 @@ import CoreText
     private var status: NSStatusItem!
     private let popover = MenuPopup()
     private var settingsWindow: NSWindow?
+    private var updateWindow: NSWindow?
     private var converter: NSWindow?
     private var editor: NSWindow?
     private let reminders = AgendaReminders.shared
@@ -46,6 +47,9 @@ import CoreText
                 self.nextSelection = day
                 if self.popover.isVisible { self.popover.dismiss() }
                 self.toggle()
+            }
+            SystemServices.shared.onUpdateAvailable = { [weak self] version in
+                self?.showUpdateAvailable(version)
             }
             SystemServices.shared.start(); GoogleSync.shared.start(agenda)
         }
@@ -139,7 +143,7 @@ import CoreText
     @objc private func showSettings() { openSettings(.general) }
     @objc private func checkUpdates() {
         openSettings(.updates)
-        SystemServices.shared.check()
+        SystemServices.shared.check(manual:true)
     }
     @objc private func quit() { NSApp.terminate(nil) }
 
@@ -157,6 +161,30 @@ import CoreText
         let window = fittedWindow(title:options.t("تنظیمات DalCalendar","DalCalendar Settings"),width:580)
         settingsWindow = window
         let view = Preferences(opt:options,agenda:agenda,tab:tab,onSize:sizeHandler(for:window))
+        host(view,in:window)
+    }
+
+    func showUpdateAvailable(_ version: String) {
+        guard !checkpoint else { return }
+        updateWindow?.close()
+        let window = fittedWindow(title:options.t("به‌روزرسانی DalCalendar","DalCalendar Update"),width:380)
+        window.level = .floating
+        updateWindow = window
+        let view = UpdateAvailablePrompt(
+            opt:options,
+            availableVersion:version,
+            installedVersion:SystemServices.shared.shortVersion,
+            onSize:sizeHandler(for:window,centerOnActiveScreen:true),
+            onDownload:{ [weak self] in
+                NSWorkspace.shared.open(SystemServices.releasesURL)
+                self?.updateWindow?.close()
+                self?.updateWindow = nil
+            },
+            onLater:{ [weak self] in
+                self?.updateWindow?.close()
+                self?.updateWindow = nil
+            }
+        )
         host(view,in:window)
     }
 
@@ -190,16 +218,27 @@ import CoreText
         return window
     }
 
-    private func sizeHandler(for window: NSWindow) -> (CGSize, Bool) -> Void {
+    private func sizeHandler(for window: NSWindow, centerOnActiveScreen: Bool = false) -> (CGSize, Bool) -> Void {
         let transition = WindowHeightTransition()
         return { [weak self, weak window] size, initial in
             guard let self, let window, window.isVisible else { return }
             let desired = window.frameRect(forContentRect:CGRect(origin:.zero,size:size)).height
             if initial {
-                let limit = (window.screen ?? NSScreen.main)?.visibleFrame.height ?? desired
-                window.setFrame(NSRect(origin:window.frame.origin,
-                                       size:CGSize(width:size.width,height:min(ceil(desired),limit))),display:false)
-                window.center()
+                let activeScreen = centerOnActiveScreen
+                    ? (NSScreen.screens.first(where:{ $0.frame.contains(NSEvent.mouseLocation) }) ?? NSScreen.main)
+                    : (window.screen ?? NSScreen.main)
+                let visible = activeScreen?.visibleFrame
+                let limit = visible?.height ?? desired
+                let fittedHeight = min(ceil(desired),limit)
+                if centerOnActiveScreen, let visible {
+                    let x = round(visible.midX - size.width / 2)
+                    let y = round(visible.midY - fittedHeight / 2)
+                    window.setFrame(NSRect(x:x,y:y,width:size.width,height:fittedHeight),display:false)
+                } else {
+                    window.setFrame(NSRect(origin:window.frame.origin,
+                                           size:CGSize(width:size.width,height:fittedHeight)),display:false)
+                    window.center()
+                }
                 window.alphaValue = 1
                 self.show(window)
             } else {

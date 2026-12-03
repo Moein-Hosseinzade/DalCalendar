@@ -127,6 +127,11 @@ import Foundation
         precondition(update("v0.13.0-beta.1") == .failed)
         precondition(update("v0.13.0",code:404) == .noRelease)
         precondition(update("v0.13.0",code:403) == .failed)
+        precondition(SystemServices.shouldPrompt(for:.available("0.16.0"),manual:false,lastPromptedVersion:nil) == "0.16.0")
+        precondition(SystemServices.shouldPrompt(for:.available("0.16.0"),manual:false,lastPromptedVersion:"0.16.0") == nil)
+        precondition(SystemServices.shouldPrompt(for:.available("0.16.1"),manual:false,lastPromptedVersion:"0.16.0") == "0.16.1")
+        precondition(SystemServices.shouldPrompt(for:.available("0.16.0"),manual:true,lastPromptedVersion:"0.16.0") == "0.16.0")
+        precondition(SystemServices.shouldPrompt(for:.current,manual:true,lastPromptedVersion:nil) == nil)
         print("GitHub update status and version comparison checks passed.")
         print("Local agenda, migration, backup, menu-bar indicators, ICS, and holiday checks passed.")
     }

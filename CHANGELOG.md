@@ -2,6 +2,20 @@
 
 ---
 
+## 0.15.5 (build 44) — 2026-12-03
+
+### Added
+
+- Added a centered update-available popup window (`UpdateAvailablePrompt`) on the active monitor whenever an update check finds a newer version, with direct **Download Update** and **Later** actions.
+
+### Modified
+
+- Automatic launch/daily checks prompt once per available version, while manual checks in Settings or the menu bar right-click menu always display the update popup when a new version is found.
+
+### Removed
+
+- No removals.
+
 ## 0.15.4 (build 43) — 2026-12-03
 
 ### Added

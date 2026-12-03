@@ -701,7 +701,7 @@ struct Preferences: View {
                             .font(vaz(12)).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button(opt.t("بررسی","Check"),action:services.check)
+                    Button(opt.t("بررسی","Check")) { services.check(manual:true) }
                         .disabled(!services.updatesEnabled || services.updateStatus == .checking || opt.checkpoint)
                 }
                 VStack(alignment:.leading,spacing:4) {
@@ -892,5 +892,63 @@ enum CalendarExport {
             }
             return result
         }.joined(separator:"\r\n") + "\r\n"
+    }
+}
+
+struct UpdateAvailablePrompt: View {
+    @ObservedObject var opt: Options
+    let availableVersion: String
+    let installedVersion: String
+    let onSize: (CGSize, Bool) -> Void
+    let onDownload: () -> Void
+    let onLater: () -> Void
+
+    var body: some View {
+        FittedWindow(width:380,bodyLimit:320,spacing:14,inset:20,onSize:onSize) {
+            HStack(spacing:12) {
+                appIcon
+                    .overlay(alignment:.topTrailing) {
+                        Circle()
+                            .fill(Color.red)
+                            .frame(width:10,height:10)
+                            .overlay(Circle().stroke(Color(nsColor:.windowBackgroundColor),lineWidth:1.8))
+                            .offset(x:2,y:-2)
+                    }
+                VStack(alignment:.leading,spacing:2) {
+                    Text(opt.t("نسخهٔ جدید موجود است","Update Available"))
+                        .font(vaz(17,bold:true))
+                    Text(opt.t("نسخهٔ \(availableVersion) آمادهٔ دریافت است","Version \(availableVersion) is ready to download"))
+                        .font(vaz(12)).foregroundStyle(.secondary)
+                }
+                Spacer(minLength:0)
+            }
+        } fields: {
+            Text(opt.t(
+                "نسخهٔ \(availableVersion) از DalCalendar منتشر شده است. نسخهٔ نصب‌شدهٔ شما \(installedVersion) است. می‌توانید نسخهٔ جدید را از گیت‌هاب دریافت کنید.",
+                "DalCalendar \(availableVersion) is now available. You currently have \(installedVersion) installed. Download the latest release from GitHub."
+            ))
+            .font(vaz(13))
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal:false,vertical:true)
+            .frame(maxWidth:.infinity,alignment:.leading)
+        } footer: {
+            HStack(spacing:8) {
+                Spacer()
+                Button(opt.t("بعداً","Later"),action:onLater)
+                    .keyboardShortcut(.cancelAction)
+                Button(opt.t("دریافت نسخهٔ جدید","Download Update"),action:onDownload)
+                    .buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+        .background(Color(nsColor:.windowBackgroundColor))
+        .font(vaz(13))
+        .environment(\.layoutDirection,opt.fa ? .rightToLeft : .leftToRight)
+    }
+
+    private var appIcon: some View {
+        let icon = Bundle.main.url(forResource:"DalCalendar",withExtension:"icns").flatMap(NSImage.init(contentsOf:))
+        return Image(nsImage:icon ?? NSImage(named:NSImage.applicationIconName) ?? NSImage())
+            .resizable().scaledToFit().frame(width:48,height:48).accessibilityHidden(true)
     }
 }

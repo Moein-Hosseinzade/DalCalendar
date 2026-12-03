@@ -41,18 +41,25 @@ enum GitHubUpdateStatus: Equatable {
     @Published private(set) var updatesEnabled = UserDefaults.standard.object(forKey:updatePreference) as? Bool ?? true
     @Published private(set) var updateStatus: GitHubUpdateStatus = .idle
     @Published private(set) var lastUpdateCheck: Date?
+    var onUpdateAvailable: ((String) -> Void)?
+    private var lastPromptedVersion: String?
     private var updateTimer: Timer?
     private var updateTask: Task<Void,Never>?
 
+    static func shouldPrompt(for status: GitHubUpdateStatus, manual: Bool, lastPromptedVersion: String?) -> String? {
+        guard case .available(let version) = status else { return nil }
+        return manual || lastPromptedVersion != version ? version : nil
+    }
+
     func start() {
         guard updatesEnabled, updateTimer == nil else { return }
-        check()
+        check(manual:false)
         updateTimer = Timer.scheduledTimer(withTimeInterval:86400,repeats:true) { [weak self] _ in
-            Task { @MainActor in self?.check() }
+            Task { @MainActor in self?.check(manual:false) }
         }
     }
 
-    func check() {
+    func check(manual: Bool = false) {
         guard updatesEnabled, updateTask == nil else { return }
         updateStatus = .checking
         updateTask = Task {
@@ -70,6 +77,10 @@ enum GitHubUpdateStatus: Equatable {
             updateTask = nil
             lastUpdateCheck = Date()
             updateStatus = result
+            if let version = Self.shouldPrompt(for:result,manual:manual,lastPromptedVersion:lastPromptedVersion) {
+                lastPromptedVersion = version
+                onUpdateAvailable?(version)
+            }
         }
     }
 
@@ -85,6 +96,7 @@ enum GitHubUpdateStatus: Equatable {
             updateTask = nil
             updateStatus = .idle
             lastUpdateCheck = nil
+            lastPromptedVersion = nil
         }
     }
 
@@ -96,7 +108,7 @@ enum GitHubUpdateStatus: Equatable {
         loginStatus = SMAppService.mainApp.status
     }
 
-    private var shortVersion: String {
+    var shortVersion: String {
         Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "—"
     }
 
