@@ -709,11 +709,17 @@ struct Preferences: View {
                 HStack(spacing:14) {
                     settingsIcon(64)
                     VStack(alignment:.leading) { Text("DalCalendar").font(vaz(24,bold:true)); Text(services.version).foregroundStyle(.secondary) }
-                }.padding(.vertical,8)
+                    Spacer(minLength:0)
+                }
+                .environment(\.layoutDirection,.leftToRight)
+                .padding(.vertical,8)
             }
             SettingsGroup(opt.t("سازنده","Credits")) {
                 LabeledContent(opt.t("توسعه‌دهنده","Developer"),value:"J Kheradmand")
-                Text("© 2026 J Kheradmand").foregroundStyle(.secondary)
+                Text("© 2026 J Kheradmand")
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth:.infinity,alignment:.leading)
+                    .environment(\.layoutDirection,.leftToRight)
             }
         }
         }

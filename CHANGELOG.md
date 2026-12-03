@@ -2,6 +2,20 @@
 
 ---
 
+## 0.15.1 (build 40) — 2026-12-03
+
+### Added
+
+- No additions.
+
+### Modified
+
+- Aligned the About tab’s app icon, name/version, and copyright text to the left in Persian (RTL) as well as English.
+
+### Removed
+
+- No removals.
+
 ## 0.15.0 (build 39) — 2026-12-03
 
 ### Added
