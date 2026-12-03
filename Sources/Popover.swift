@@ -1,5 +1,34 @@
 import SwiftUI
 
+enum CalendarGridKey: Equatable {
+    case up, down, left, right, enter
+}
+
+extension Notification.Name {
+    static let dalCalendarGridKey = Notification.Name("local.jey.DalCalendar.gridKey")
+}
+
+enum CalendarGridNavigation {
+    static func nextDay(from selected: CivilDay, today: CivilDay, primary: Calendar.Identifier, key: CalendarGridKey) -> CivilDay {
+        switch key {
+        case .enter:
+            return today
+        case .left:
+            return selected.adding(1)
+        case .right:
+            return selected.adding(-1)
+        case .up:
+            let days = selected.grid(primary)
+            guard let index = days.firstIndex(of:selected), index >= 7 else { return selected }
+            return days[index - 7]
+        case .down:
+            let days = selected.grid(primary)
+            guard let index = days.firstIndex(of:selected), index + 7 < days.count else { return selected }
+            return days[index + 7]
+        }
+    }
+}
+
 func vaz(_ size: CGFloat, bold: Bool = false) -> Font {
     .custom(bold ? "Vazirmatn-Bold" : "Vazirmatn-Regular", fixedSize:size)
 }
@@ -56,6 +85,10 @@ struct CalendarPanel: View {
         .font(vaz(13))
         .environment(\.layoutDirection,opt.fa ? .rightToLeft : .leftToRight)
         .onReceive(Timer.publish(every:30,on:.main,in:.common).autoconnect()) { _ in refreshToday() }
+        .onReceive(NotificationCenter.default.publisher(for:.dalCalendarGridKey)) { note in
+            guard let key = note.object as? CalendarGridKey else { return }
+            selected = CalendarGridNavigation.nextDay(from:selected,today:today,primary:primary,key:key)
+        }
         .onChange(of:selected,initial:true) { _,day in if !opt.checkpoint { AppleCalendarSync.shared.showMonth(day) } }
         .onChange(of:opt.tehran) { _,_ in refreshToday() }
         .alert(opt.t("ذخیرهٔ اطلاعات","Agenda storage"),isPresented:Binding(get:{agenda.problem != nil},set:{ if !$0 { agenda.problem = nil } })) {

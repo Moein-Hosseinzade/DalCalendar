@@ -70,6 +70,35 @@ import SwiftUI
         precondition(!MenuPopupPlacement.shouldDismissOnClick(at:insidePoint,popupFrame:popupRect,anchorFrame:anchorRect,keepOpen:false))
         precondition(!MenuPopupPlacement.shouldDismissOnClick(at:anchorPoint,popupFrame:popupRect,anchorFrame:anchorRect,keepOpen:false))
         precondition(MenuPopupPlacement.shouldDismissOnClick(at:outsidePoint,popupFrame:popupRect,anchorFrame:anchorRect,keepOpen:false))
-        print("Popup top stays below the menu bar across opening, growth, shrinking, and three screen layouts. Date and time pickers prefer the left and bottom edges; busy ۲ دی agenda fits; outside-click dismiss policy verified.")
+
+        // Keyboard navigation on Azar 1405 (2026-12-03 = 12 Azar 1405).
+        let azar12 = CivilDay(2026,12,3)
+        let azar5 = CalendarGridNavigation.nextDay(from:azar12,today:azar12,primary:.persian,key:.up)
+        precondition(azar5 == CivilDay(2026,11,26))
+        // First row stops on Up.
+        precondition(CalendarGridNavigation.nextDay(from:azar5,today:azar12,primary:.persian,key:.up) == azar5)
+        // Up onto dimmed cell (7 Azar -> 30 Aban) switches to previous month.
+        let azar7 = CivilDay(2026,11,28)
+        let aban30 = CalendarGridNavigation.nextDay(from:azar7,today:azar12,primary:.persian,key:.up)
+        precondition(aban30 == CivilDay(2026,11,21) && aban30.parts(.persian).month == 8 && aban30.parts(.persian).day == 30)
+        // Down onto dimmed cell (26 Azar -> 3 Dey) switches to next month; last row stops on Down.
+        let azar26 = CivilDay(2026,12,17)
+        let dey3 = CalendarGridNavigation.nextDay(from:azar26,today:azar12,primary:.persian,key:.down)
+        precondition(dey3 == CivilDay(2026,12,24) && dey3.parts(.persian).month == 10 && dey3.parts(.persian).day == 3)
+        let azar28 = CivilDay(2026,12,19)
+        precondition(CalendarGridNavigation.nextDay(from:azar28,today:azar12,primary:.persian,key:.down) == azar28)
+        // Left = visually left (+1 day), wrapping last day of month -> first day of next month.
+        precondition(CalendarGridNavigation.nextDay(from:azar12,today:azar12,primary:.persian,key:.left) == CivilDay(2026,12,4))
+        let azar30 = CivilDay(2026,12,21)
+        let dey1 = CalendarGridNavigation.nextDay(from:azar30,today:azar12,primary:.persian,key:.left)
+        precondition(dey1 == CivilDay(2026,12,22) && dey1.parts(.persian).month == 10 && dey1.parts(.persian).day == 1)
+        // Right = visually right (-1 day), wrapping first day of month -> last day of previous month.
+        precondition(CalendarGridNavigation.nextDay(from:azar12,today:azar12,primary:.persian,key:.right) == CivilDay(2026,12,2))
+        let azar1 = CivilDay(2026,11,22)
+        precondition(CalendarGridNavigation.nextDay(from:azar1,today:azar12,primary:.persian,key:.right) == aban30)
+        // Enter jumps back to today.
+        precondition(CalendarGridNavigation.nextDay(from:dey3,today:azar12,primary:.persian,key:.enter) == azar12)
+
+        print("Popup top stays below the menu bar across opening, growth, shrinking, and three screen layouts. Date and time pickers prefer the left and bottom edges; busy ۲ دی agenda fits; outside-click dismiss policy and keyboard grid navigation verified.")
     }
 }

@@ -2,6 +2,24 @@
 
 ---
 
+## 1.1.0 (build 50) — 2026-12-03
+
+### Added
+
+- **Keyboard Navigation on the Popup Month Grid (`MenuPopup.swift`, `Popover.swift`)**:
+  - When the calendar popup is the active window, **Up** and **Down** arrows move selection to the same column in the row above/below (stopping at the first/last row of the grid, and switching months when moving into a dimmed day).
+  - **Left** and **Right** arrows move selection visually left/right across dates, automatically advancing to the first day of the next month from the last day of the month or stepping back to the last day of the previous month from the first day of the month.
+  - Pressing **Return / Enter** jumps selection back to today.
+- Added unit tests for `CalendarGridNavigation` in `Tests/PopupPlacementChecks.swift`.
+
+### Modified
+
+- No modifications.
+
+### Removed
+
+- No removals.
+
 ## 1.0.2 (build 49) — 2026-12-03
 
 ### Added

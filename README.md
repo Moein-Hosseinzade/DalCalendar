@@ -8,7 +8,7 @@ See what’s on today, plan a recurring task, or convert a date without opening 
 
 *Product mockup based on the DalCalendar interface.*
 
-**Version 1.0.2 · build 49**
+**Version 1.1.0 · build 50**
 
 Requires **macOS 27 or later** on an **Apple silicon Mac**.
 
@@ -31,7 +31,7 @@ The disk image also includes [the installation note](Install.txt), which has a T
 
 ## Browse dates and see what’s planned
 
-- **Two calendars in one grid.** Make Persian (Solar Hijri) or Gregorian primary, and show or hide the matching date in the other calendar. Use the month arrows to browse and click the header to return to today.
+- **Two calendars in one grid.** Make Persian (Solar Hijri) or Gregorian primary, and show or hide the matching date in the other calendar. Use the month arrows or keyboard arrow keys (when the popup is active) to browse dates, and press **Return / Enter** or click the header to return to today.
 - **Agenda at a glance.** Select any day to see its items. A blue dot under a date means there’s an event. An amber dot means there’s an unchecked task. A day with both shows both dots. Complete the last unchecked task and the amber dot disappears.
 - **Today, tomorrow, and overdue.** When viewing today, glance at tomorrow’s agenda and click **Overdue** to expand older unchecked tasks. Click an item to edit it, or use the circle next to a task to check or uncheck it.
 - **Year progress.** The header date, frosted countdown card, and progress bar follow your primary calendar. Persian counts down to **Nowruz**, and Gregorian counts down to **January 1**. Choose from 20 colors under **Settings → Calendars → Countdown color**.

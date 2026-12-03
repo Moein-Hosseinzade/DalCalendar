@@ -95,6 +95,7 @@ private final class MenuPopupViewport: NSView {
     private var escapeHandler: EventHandlerRef?
     private var globalClickMonitor: Any?
     private var localClickMonitor: Any?
+    private var localKeyMonitor: Any?
     var keepOpen = true {
         didSet { if isVisible { updateOutsideClickMonitors() } }
     }
@@ -176,7 +177,34 @@ private final class MenuPopupViewport: NSView {
         viewport.addSubview(host.view)
         makeKeyAndOrderFront(nil)
         registerEscape()
+        installKeyMonitor()
         updateOutsideClickMonitors()
+    }
+
+    private func installKeyMonitor() {
+        removeKeyMonitor()
+        localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching:.keyDown) { [weak self] event in
+            guard let self, self.isVisible, self.isKeyWindow, event.window === self else { return event }
+            guard event.modifierFlags.intersection([.command,.option,.control]).isEmpty else { return event }
+            let key: CalendarGridKey
+            switch Int(event.keyCode) {
+            case kVK_UpArrow: key = .up
+            case kVK_DownArrow: key = .down
+            case kVK_LeftArrow: key = .left
+            case kVK_RightArrow: key = .right
+            case kVK_Return, kVK_ANSI_KeypadEnter: key = .enter
+            default: return event
+            }
+            NotificationCenter.default.post(name:.dalCalendarGridKey,object:key)
+            return nil
+        }
+    }
+
+    private func removeKeyMonitor() {
+        if let localKeyMonitor {
+            NSEvent.removeMonitor(localKeyMonitor)
+            self.localKeyMonitor = nil
+        }
     }
 
     private func updateOutsideClickMonitors() {
@@ -257,6 +285,7 @@ private final class MenuPopupViewport: NSView {
     override func cancelOperation(_ sender: Any?) { dismiss() }
     func dismiss() {
         heightTransition.cancel()
+        removeKeyMonitor()
         removeOutsideClickMonitors()
         unregisterEscape()
         anchor = nil
