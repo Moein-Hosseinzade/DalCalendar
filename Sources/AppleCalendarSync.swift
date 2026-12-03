@@ -56,6 +56,27 @@ struct AppleCalendarInfo: Identifiable, Equatable {
     var color: Color {
         colorHex.map(AppleLink.swiftUIColor(hex:)) ?? .blue
     }
+
+    static func menuColorDot(_ hex: UInt32?) -> NSImage {
+        let fill: NSColor
+        if let hex {
+            fill = NSColor(
+                srgbRed: CGFloat((hex >> 16) & 0xFF) / 255.0,
+                green: CGFloat((hex >> 8) & 0xFF) / 255.0,
+                blue: CGFloat(hex & 0xFF) / 255.0,
+                alpha: 1
+            )
+        } else {
+            fill = NSColor.systemGray
+        }
+        let image = NSImage(size:NSSize(width:12,height:10),flipped:false) { _ in
+            fill.setFill()
+            NSBezierPath(ovalIn:NSRect(x:0,y:1,width:8,height:8)).fill()
+            return true
+        }
+        image.isTemplate = false
+        return image
+    }
 }
 
 struct AppleCalendarGroup: Identifiable, Equatable {
@@ -166,11 +187,17 @@ final class LiveEventKitBackend: AppleStoreBackend {
             let event = EKEvent(eventStore:store)
             event.calendar = calendar
             Self.apply(item, to:event, duration:nil, span:nil)
+            if let ekRule = Self.recurrenceRule(from:item.rule) {
+                event.addRecurrenceRule(ekRule)
+            }
             try store.save(event, span:.thisEvent, commit:true)
         } else {
             let reminder = EKReminder(eventStore:store)
             reminder.calendar = calendar
             Self.apply(item, to:reminder)
+            if let ekRule = Self.recurrenceRule(from:item.rule) {
+                reminder.addRecurrenceRule(ekRule)
+            }
             try store.save(reminder, commit:true)
         }
     }
@@ -261,6 +288,38 @@ final class LiveEventKitBackend: AppleStoreBackend {
         return fallback
     }
 
+    private static func recurrenceRule(from rule: RepeatRule?) -> EKRecurrenceRule? {
+        guard let rule else { return nil }
+        let frequency: EKRecurrenceFrequency
+        switch rule.unit {
+        case .none: return nil
+        case .daily: frequency = .daily
+        case .weekly: frequency = .weekly
+        case .monthly: frequency = .monthly
+        case .yearly: frequency = .yearly
+        }
+        let end: EKRecurrenceEnd? = rule.through.map { day in
+            let cal = Calendar.current
+            let endOfDay = cal.date(from:DateComponents(year:day.year,month:day.month,day:day.day,hour:23,minute:59,second:59)) ?? day.noon
+            return EKRecurrenceEnd(end:endOfDay)
+        }
+        return EKRecurrenceRule(recurrenceWith:frequency,interval:1,end:end)
+    }
+
+    private static func repeatRule(from rules: [EKRecurrenceRule]?) -> RepeatRule? {
+        guard let first = rules?.first else { return nil }
+        let unit: RepeatUnit
+        switch first.frequency {
+        case .daily: unit = .daily
+        case .weekly: unit = .weekly
+        case .monthly: unit = .monthly
+        case .yearly: unit = .yearly
+        @unknown default: return nil
+        }
+        let through = first.recurrenceEnd?.endDate.map { CivilDay($0, zone:.current) }
+        return RepeatRule(unit:unit,missing:.settings,persian:false,zoneID:TimeZone.current.identifier,through:through)
+    }
+
     private static func apply(_ item: AgendaItem, to event: EKEvent, duration: Double?, span: Int?) {
         event.title = item.title
         if let start = item.start {
@@ -330,7 +389,8 @@ final class LiveEventKitBackend: AppleStoreBackend {
             date: day,
             start: start,
             done: false,
-            apple: link
+            apple: link,
+            rule: repeatRule(from:event.recurrenceRules)
         )
     }
 
@@ -362,7 +422,8 @@ final class LiveEventKitBackend: AppleStoreBackend {
             date: civil,
             start: nil,
             done: reminder.isCompleted,
-            apple: link
+            apple: link,
+            rule: repeatRule(from:reminder.recurrenceRules)
         )
     }
 
@@ -761,13 +822,18 @@ struct AppleCalendarPreferences: View {
                 if !sync.writableEventCalendars.isEmpty {
                     LabeledContent(opt.t("مقصد پیش‌فرض رویداد جدید","Default for new events")) {
                         Picker("", selection:$sync.defaultEventCalendarID) {
-                            Text(opt.t("روی این مک","On this Mac")).tag("")
+                            Label { Text(opt.t("روی این مک","On this Mac")) } icon: {
+                                Image(nsImage:AppleCalendarInfo.menuColorDot(nil))
+                            }.tag("")
                             ForEach(sync.writableEventCalendars) { cal in
-                                Text(cal.displayName).tag(cal.id)
+                                Label { Text(cal.displayName) } icon: {
+                                    Image(nsImage:AppleCalendarInfo.menuColorDot(cal.colorHex))
+                                }.tag(cal.id)
                             }
                         }
                         .labelsHidden()
-                        .frame(maxWidth:210)
+                        .environment(\.layoutDirection,.leftToRight)
+                        .frame(maxWidth:220)
                     }
                 }
                 calendarList(groups:sync.eventCalendarGroups)
@@ -810,13 +876,18 @@ struct AppleCalendarPreferences: View {
                 if !sync.writableReminderLists.isEmpty {
                     LabeledContent(opt.t("مقصد پیش‌فرض کار جدید","Default for new tasks")) {
                         Picker("", selection:$sync.defaultReminderListID) {
-                            Text(opt.t("روی این مک","On this Mac")).tag("")
+                            Label { Text(opt.t("روی این مک","On this Mac")) } icon: {
+                                Image(nsImage:AppleCalendarInfo.menuColorDot(nil))
+                            }.tag("")
                             ForEach(sync.writableReminderLists) { list in
-                                Text(list.displayName).tag(list.id)
+                                Label { Text(list.displayName) } icon: {
+                                    Image(nsImage:AppleCalendarInfo.menuColorDot(list.colorHex))
+                                }.tag(list.id)
                             }
                         }
                         .labelsHidden()
-                        .frame(maxWidth:210)
+                        .environment(\.layoutDirection,.leftToRight)
+                        .frame(maxWidth:220)
                     }
                 }
                 calendarList(groups:sync.reminderListGroups)

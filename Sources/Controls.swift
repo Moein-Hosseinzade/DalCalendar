@@ -11,10 +11,14 @@ struct ItemEditor: View {
     @State private var timed: Bool
     @State private var dateOpen = false
     @State private var expandedTimeField: TimeField?
+    @State private var alertMenuOpen = false
+    @State private var missingMenuOpen = false
+    @State private var destMenuOpen = false
     @State private var endDateOpen = false
     @State private var deletePrompt = false
     @FocusState private var focus: Bool
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.colorScheme) private var colorScheme
     @State private var titleSelection: TextSelection?
     @State private var placingInitialCaret = true
     @ObservedObject private var apple = AppleCalendarSync.shared
@@ -42,7 +46,7 @@ struct ItemEditor: View {
         guard !item.title.isEmpty, item.apple?.locked != true, !invalidRepeatEnd else { return }
         item.date = CivilDay(picked,zone:opt.zone)
         item.start = item.kind == .event && timed ? picked : nil
-        if item.apple == nil && !isExisting && !destinationCalendarID.isEmpty && item.rule == nil {
+        if item.apple == nil && !isExisting && !destinationCalendarID.isEmpty {
             if apple.createItem(item,calendarID:destinationCalendarID) { close() }
             return
         }
@@ -53,34 +57,69 @@ struct ItemEditor: View {
         agenda.edit(item,original:original,range:range,delete:deleting)
         if agenda.problem == nil { close() } else { deleting = false }
     }
+    private let railWidth: CGFloat = 76
+    private let formWidth: CGFloat = 424
+    private var canvasBg: Color {
+        colorScheme == .dark ? Color(red:0.098,green:0.106,blue:0.129) : Color(red:0.973,green:0.980,blue:0.988)
+    }
+    private var cardBg: Color {
+        colorScheme == .dark ? Color(red:0.133,green:0.145,blue:0.180) : .white
+    }
+    private var cardBorder: Color {
+        colorScheme == .dark ? Color(red:0.192,green:0.208,blue:0.259) : Color(red:0.886,green:0.910,blue:0.941)
+    }
+    private var pillBg: Color {
+        colorScheme == .dark ? Color(red:0.169,green:0.184,blue:0.231) : Color(red:0.945,green:0.961,blue:0.976)
+    }
+    private var railBg: Color {
+        colorScheme == .dark ? Color(red:0.067,green:0.075,blue:0.094) : Color(red:0.118,green:0.161,blue:0.231)
+    }
+    private var cancelBg: Color {
+        colorScheme == .dark ? Color(red:0.169,green:0.184,blue:0.231) : Color(red:0.886,green:0.910,blue:0.941)
+    }
+
     var body: some View {
-        FittedWindow(width:420,bodyLimit:bodyLimit,spacing:14,inset:20,onSize:onSize) {
-            HStack(spacing:10) {
-                Image(systemName:item.kind == .task ? "checklist" : "calendar").font(.title2).foregroundStyle(.blue)
-                Text(isExisting ? opt.t("ویرایش","Edit item") : opt.t("افزودن","New item")).font(vaz(21,bold:true))
-                Spacer()
-                HStack(spacing:4) {
-                    kindButton(.task,opt.t("کار","Task"),"checkmark.circle")
-                    kindButton(.event,opt.t("رویداد","Event"),"calendar")
+        HStack(spacing:0) {
+            charcoalRail
+            FittedWindow(width:formWidth,bodyLimit:bodyLimit,spacing:12,inset:16,onSize:{ size, initial in
+                onSize(CGSize(width:railWidth + size.width,height:size.height),initial)
+            }) {
+                titleField.padding(.top,22)
+            } fields: {
+                editorFields
+            } footer: {
+                HStack(spacing:8) {
+                    Spacer()
+                    Button(action:close) {
+                        Text(opt.t("انصراف","Cancel"))
+                            .font(vaz(12,bold:false))
+                            .foregroundStyle(.primary)
+                            .padding(.horizontal,16).padding(.vertical,7)
+                            .background(cancelBg,in:RoundedRectangle(cornerRadius:10))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .keyboardShortcut(.cancelAction)
+                    let saveDisabled = item.apple?.locked == true || invalidRepeatEnd || item.title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty
+                    Button(action:save) {
+                        Text(opt.t("ذخیره","Save"))
+                            .font(vaz(12,bold:true))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal,20).padding(.vertical,7)
+                            .background(Color.accentColor,in:RoundedRectangle(cornerRadius:10))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .opacity(saveDisabled ? 0.42 : 1)
+                    .disabled(saveDisabled)
+                    .keyboardShortcut(.defaultAction)
                 }
-                .padding(4)
-                .background(.primary.opacity(0.05),in:RoundedRectangle(cornerRadius:11))
-                .disabled(item.apple != nil || item.occurrenceDay != nil)
             }
-        } fields: {
-            editorFields
-        } footer: {
-            HStack {
-                if item.apple?.locked != true && isExisting {
-                    Button(role:.destructive) { deletePrompt = true } label:{ Image(systemName:"trash") }
-                        .disabled(deleting)
-                }
-                Spacer()
-                Button(opt.t("انصراف","Cancel"),action:close).keyboardShortcut(.cancelAction)
-                Button(opt.t("ذخیره","Save"),action:save).keyboardShortcut(.defaultAction)
-                    .disabled(item.apple?.locked == true || invalidRepeatEnd || item.title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
-            }
+            .background(canvasBg)
         }
+        .frame(width:railWidth + formWidth)
+        .background(canvasBg)
+        .ignoresSafeArea(.container,edges:.top)
         .transaction { transaction in
             transaction.animation = nil
             transaction.disablesAnimations = true
@@ -100,6 +139,9 @@ struct ItemEditor: View {
         }
         .onChange(of:item.kind) { _,k in
             expandedTimeField = nil
+            alertMenuOpen = false
+            missingMenuOpen = false
+            destMenuOpen = false
             if item.reminderMinutes != nil && timed {
                 item.reminderMinutes = k == .event ? 15 : 540
             }
@@ -107,9 +149,9 @@ struct ItemEditor: View {
                 destinationCalendarID = apple.resolvedDefaultDestination(for:k)
             }
         }
-        .onChange(of:item.rule?.unit) { _,u in if u != nil { destinationCalendarID = "" } }
         .onChange(of:timed) { _,now in
             expandedTimeField = nil
+            alertMenuOpen = false
             if item.reminderMinutes != nil { item.reminderMinutes = now ? 15 : 540 }
         }
         .confirmationDialog(opt.t("دامنهٔ تغییر","Apply to"),isPresented:$rangePrompt,titleVisibility:.visible) {
@@ -173,17 +215,49 @@ struct ItemEditor: View {
             "This will remove this item from DalCalendar on this Mac."
         )
     }
-    private func kindButton(_ kind: ItemKind, _ title: String, _ icon: String) -> some View {
+    private var charcoalRail: some View {
+        VStack(spacing:10) {
+            VStack(spacing:8) {
+                railTab(.event,opt.t("رویداد","Event"))
+                railTab(.task,opt.t("کار","Task"))
+            }
+            .disabled(item.apple != nil || item.occurrenceDay != nil)
+            Spacer(minLength:12)
+            if item.apple?.locked != true && isExisting {
+                Button(role:.destructive) { deletePrompt = true } label:{
+                    Image(systemName:"trash")
+                        .font(.system(size:14,weight:.medium))
+                        .foregroundStyle(Color.white.opacity(0.82))
+                        .frame(width:44,height:36)
+                        .background(Color.white.opacity(0.09),in:RoundedRectangle(cornerRadius:10))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(deleting)
+                .help(opt.t("حذف","Delete"))
+                .accessibilityLabel(opt.t("حذف","Delete"))
+            }
+        }
+        .padding(.horizontal,10)
+        .padding(.top,27)
+        .padding(.bottom,16)
+        .frame(width:railWidth)
+        .frame(maxHeight:.infinity)
+        .background(railBg)
+    }
+
+    private func railTab(_ kind: ItemKind, _ title: String) -> some View {
         let selected = item.kind == kind
         return Button { item.kind = kind } label: {
-            Label(title,systemImage:icon)
-                .font(vaz(12,bold:selected))
-                .padding(.horizontal,9).padding(.vertical,7)
-                .foregroundStyle(selected ? Color.accentColor : Color.secondary)
-                .background(selected ? Color.accentColor.opacity(0.13) : .clear,in:RoundedRectangle(cornerRadius:8))
+            Text(title)
+                .font(vaz(12,bold:true))
+                .frame(maxWidth:.infinity,minHeight:36)
+                .foregroundStyle(selected ? Color.white : Color.white.opacity(0.72))
+                .background(selected ? Color.accentColor : Color.white.opacity(0.08),in:RoundedRectangle(cornerRadius:10))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .opacity((item.apple != nil || item.occurrenceDay != nil) && !selected ? 0.45 : 1)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
@@ -202,8 +276,8 @@ struct ItemEditor: View {
 
     private var repeatSettings: some View {
         VStack(alignment:.leading,spacing:10) {
-            Label(opt.t("تکرار","Repeat"),systemImage:"repeat")
-                .font(vaz(14,bold:true))
+            Text(opt.t("تکرار","Repeat"))
+                .font(vaz(12,bold:true))
                 .accessibilityAddTraits(.isHeader)
             HStack(spacing:2) {
                 ForEach(RepeatUnit.allCases,id:\.self) { unit in
@@ -227,53 +301,154 @@ struct ItemEditor: View {
                     .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
-            .padding(2)
-            .background(.primary.opacity(0.08),in:RoundedRectangle(cornerRadius:7))
+            .padding(3)
+            .background(pillBg,in:RoundedRectangle(cornerRadius:10))
             .accessibilityElement(children:.contain)
             .accessibilityLabel(opt.t("تکرار","Repeat"))
             .disabled(item.apple != nil)
             if let rule = item.rule {
                 Divider()
                 LabeledContent(opt.t("پایان تکرار","End repeat")) {
-                    Picker(opt.t("پایان تکرار","End repeat"),selection:Binding(
-                        get:{ item.rule?.through != nil },set:{ ends in
-                            item.rule?.through = ends ? startDay : nil
-                            endDateOpen = ends
+                    let hasEnd = item.rule?.through != nil
+                    HStack(spacing:2) {
+                        Button {
+                            item.rule?.through = nil
+                            endDateOpen = false
+                        } label: {
+                            Text(opt.t("بدون پایان","Never"))
+                                .font(vaz(11,bold:!hasEnd))
+                                .foregroundStyle(!hasEnd ? Color.white : Color.secondary)
+                                .padding(.horizontal,10).padding(.vertical,4)
+                                .background(!hasEnd ? Color.accentColor : .clear,in:RoundedRectangle(cornerRadius:6))
+                                .contentShape(Rectangle())
                         }
-                    )) {
-                        Text(opt.t("بدون پایان","Never")).tag(false)
-                        Text(opt.t("در تاریخ","On date")).tag(true)
-                    }.pickerStyle(.segmented).labelsHidden()
+                        .buttonStyle(.plain)
+                        Button {
+                            item.rule?.through = startDay
+                            endDateOpen = true
+                        } label: {
+                            Text(opt.t("در تاریخ","On date"))
+                                .font(vaz(11,bold:hasEnd))
+                                .foregroundStyle(hasEnd ? Color.white : Color.secondary)
+                                .padding(.horizontal,10).padding(.vertical,4)
+                                .background(hasEnd ? Color.accentColor : .clear,in:RoundedRectangle(cornerRadius:6))
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(2)
+                    .background(pillBg,in:RoundedRectangle(cornerRadius:8))
+                    .disabled(item.apple != nil)
                 }
                 if let end = rule.through {
                     let kind: Calendar.Identifier = rule.persian ? .persian : .gregorian
                     LabeledContent(opt.t("تاریخ پایان","End date")) {
                         DatePickerButton(kind:kind,selection:max(end,startDay),label:end.label(kind),
-                                         earliest:startDay,isPresented:$endDateOpen) { day in
+                                         earliest:startDay,pillBackground:pillBg,isPresented:$endDateOpen) { day in
                             item.rule?.through = day
                         }
+                        .disabled(item.apple != nil)
                     }
                     if invalidRepeatEnd {
                         Text(opt.t("تاریخ پایان باید در روز شروع یا بعد از آن باشد.","Choose an end date on or after the start date."))
                             .foregroundStyle(.red).font(vaz(12))
                     }
                 }
-                if rule.unit.usesDayOfMonth {
+                if rule.unit.usesDayOfMonth && destinationCalendarID.isEmpty {
                     Divider()
+                    let currentMissing = item.rule?.missing ?? .settings
                     LabeledContent(opt.t("روز ناموجود","Missing date")) {
-                        Picker(opt.t("روز ناموجود","Missing date"),selection:Binding(get:{item.rule?.missing ?? .settings},set:{item.rule?.missing = $0})) {
-                            Text(opt.t("طبق تنظیمات","Follow Settings")).tag(MissingDay.settings)
-                            Text(opt.t("آخرین روز","Last day")).tag(MissingDay.last)
-                            Text(opt.t("رد کردن","Skip")).tag(MissingDay.skip)
-                        }.labelsHidden()
+                        Button { missingMenuOpen.toggle() } label: {
+                            HStack(spacing:5) {
+                                Text(missingDayTitle(currentMissing))
+                                    .font(vaz(12))
+                                    .lineLimit(1)
+                                Image(systemName:missingMenuOpen ? "chevron.up" : "chevron.down")
+                                    .font(.system(size:8,weight:.semibold))
+                                    .foregroundStyle(.secondary)
+                            }
+                            .foregroundStyle(.primary)
+                            .padding(.horizontal,10).padding(.vertical,6)
+                            .background(pillBg,in:RoundedRectangle(cornerRadius:8))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(item.apple != nil)
+                        .background {
+                            PickerPopover(isPresented:$missingMenuOpen,placement:.below,tintPill:true) {
+                                VStack(spacing:4) {
+                                    ForEach(MissingDay.allCases,id:\.self) { choice in
+                                        let selected = choice == currentMissing
+                                        Button {
+                                            item.rule?.missing = choice
+                                            missingMenuOpen = false
+                                        } label: {
+                                            HStack(spacing:6) {
+                                                Text(missingDayTitle(choice))
+                                                    .font(vaz(12))
+                                                    .lineLimit(1)
+                                                Spacer(minLength:4)
+                                                if selected {
+                                                    Image(systemName:"checkmark")
+                                                        .font(.system(size:10,weight:.semibold))
+                                                }
+                                            }
+                                            .foregroundStyle(selected ? Color.white : Color.primary)
+                                            .padding(.horizontal,10).padding(.vertical,7)
+                                            .frame(maxWidth:.infinity,alignment:.leading)
+                                            .background(selected ? Color.accentColor : .clear,in:RoundedRectangle(cornerRadius:7))
+                                            .contentShape(Rectangle())
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                                .padding(6)
+                                .frame(width:136)
+                                .environment(\.layoutDirection,opt.fa ? .rightToLeft : .leftToRight)
+                            }
+                        }
                     }
                 }
             }
         }
         .labeledContentStyle(SettingsLabelStyle())
         .frame(maxWidth:.infinity,alignment:.leading)
-        .padding(14)
-        .background(.quaternary.opacity(0.45),in:RoundedRectangle(cornerRadius:12))
+        .padding(12)
+        .background(cardBg,in:RoundedRectangle(cornerRadius:12))
+        .overlay(RoundedRectangle(cornerRadius:12).stroke(cardBorder,lineWidth:1))
+    }
+
+    private func destinationRow(title: String, color: Color, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action:action) {
+            HStack(spacing:6) {
+                Circle()
+                    .fill(color)
+                    .frame(width:8,height:8)
+                    .overlay(Circle().stroke(Color.white.opacity(selected ? 0.8 : 0),lineWidth:1))
+                Text(title)
+                    .font(vaz(12))
+                    .lineLimit(1)
+                Spacer(minLength:6)
+                if selected {
+                    Image(systemName:"checkmark")
+                        .font(.system(size:10,weight:.semibold))
+                }
+            }
+            .foregroundStyle(selected ? Color.white : Color.primary)
+            .padding(.horizontal,10).padding(.vertical,7)
+            .frame(maxWidth:.infinity,alignment:.leading)
+            .background(selected ? Color.accentColor : .clear,in:RoundedRectangle(cornerRadius:7))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func missingDayTitle(_ choice: MissingDay) -> String {
+        switch choice {
+        case .settings: opt.t("طبق تنظیمات","Follow Settings")
+        case .last: opt.t("آخرین روز","Last day")
+        case .skip: opt.t("رد کردن","Skip")
+        }
     }
 
     private func alertTitle(_ minutes: Int) -> String {
@@ -296,59 +471,149 @@ struct ItemEditor: View {
         FastTimePicker(title:opt.t("ساعت","Time"),opt:opt,minutes:minutes,expanded:timeExpansion(field))
     }
 
-    private var reminderSettings: some View {
-        VStack(spacing:10) {
-            Toggle(opt.t("یادآوری","Reminder"),isOn:Binding(
-                get:{ item.reminderMinutes != nil },
-                set:{
-                    item.reminderMinutes = $0 ? (timed && item.kind == .event ? 15 : 540) : nil
-                    if $0 && !opt.checkpoint { reminders.refreshAuthorization() }
-                    if !$0 { timeExpansion(.reminder).wrappedValue = false }
-                }
-            ))
+    private var alertBentoCard: some View {
+        VStack(alignment:.leading,spacing:10) {
+            HStack(spacing:6) {
+                Text(opt.t("یادآوری","Alert"))
+                    .font(vaz(11,bold:true))
+                    .foregroundStyle(.secondary)
+                Spacer(minLength:4)
+                Toggle(opt.t("یادآوری","Alert"),isOn:Binding(
+                    get:{ item.reminderMinutes != nil },
+                    set:{
+                        item.reminderMinutes = $0 ? (timed && item.kind == .event ? 15 : 540) : nil
+                        if $0 && !opt.checkpoint { reminders.refreshAuthorization() }
+                        if !$0 {
+                            timeExpansion(.reminder).wrappedValue = false
+                            alertMenuOpen = false
+                        }
+                    }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+            }
             if let minutes = item.reminderMinutes {
-                Divider()
                 if timed && item.kind == .event {
-                    LabeledContent(opt.t("زمان هشدار","Alert")) {
-                        Menu(alertTitle(minutes)) {
-                            ForEach([0,5,15,30,60],id:\.self) { value in
-                                Button { item.reminderMinutes = value } label: {
-                                    if value == minutes { Label(alertTitle(value),systemImage:"checkmark") }
-                                    else { Text(alertTitle(value)) }
+                    Button { alertMenuOpen.toggle() } label: {
+                        HStack(spacing:4) {
+                            Text(alertTitle(minutes))
+                                .font(vaz(12))
+                                .lineLimit(1)
+                            Image(systemName:alertMenuOpen ? "chevron.up" : "chevron.down")
+                                .font(.system(size:8,weight:.semibold))
+                                .foregroundStyle(.secondary)
+                        }
+                        .foregroundStyle(.primary)
+                        .frame(maxWidth:.infinity)
+                        .padding(.horizontal,8).padding(.vertical,6)
+                        .background(pillBg,in:RoundedRectangle(cornerRadius:8))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(opt.t("زمان هشدار","Alert"))
+                    .accessibilityValue(alertTitle(minutes))
+                    .background {
+                        PickerPopover(isPresented:$alertMenuOpen,placement:.below,tintPill:true) {
+                            VStack(spacing:4) {
+                                ForEach([0,5,15,30,60,1440],id:\.self) { value in
+                                    let selected = value == minutes
+                                    Button {
+                                        item.reminderMinutes = value
+                                        alertMenuOpen = false
+                                    } label: {
+                                        HStack(spacing:6) {
+                                            Text(alertTitle(value))
+                                                .font(vaz(12))
+                                                .lineLimit(1)
+                                            Spacer(minLength:4)
+                                            if selected {
+                                                Image(systemName:"checkmark")
+                                                    .font(.system(size:10,weight:.semibold))
+                                            }
+                                        }
+                                        .foregroundStyle(selected ? Color.white : Color.primary)
+                                        .padding(.horizontal,10).padding(.vertical,7)
+                                        .frame(maxWidth:.infinity,alignment:.leading)
+                                        .background(selected ? Color.accentColor : .clear,in:RoundedRectangle(cornerRadius:7))
+                                        .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
                                 }
                             }
+                            .padding(6)
+                            .frame(width:130)
+                            .environment(\.layoutDirection,opt.fa ? .rightToLeft : .leftToRight)
                         }
-                        .menuOrder(.fixed)
-                        .accessibilityLabel(opt.t("زمان هشدار","Alert"))
-                        .accessibilityValue(alertTitle(minutes))
                     }
                 } else {
-                    timePicker(.reminder,minutes:Binding(
-                        get:{ item.reminderMinutes ?? 540 },
-                        set:{ item.reminderMinutes = $0 }
-                    ))
+                    FastTimePicker(
+                        title:opt.t("ساعت","Time"),
+                        opt:opt,
+                        minutes:Binding(get:{ item.reminderMinutes ?? 540 },set:{ item.reminderMinutes = $0 }),
+                        expanded:timeExpansion(.reminder),
+                        showTitle:false,
+                        compactPill:pillBg,
+                        fillWidth:true
+                    )
                 }
-                if !opt.checkpoint && reminders.notificationsBlocked {
-                    Divider()
-                    VStack(alignment:.leading,spacing:6) {
-                        Text(opt.t("اعلان‌های DalCalendar در تنظیمات مک غیرفعال هستند.",
-                                   "Notifications for DalCalendar are disabled in System Settings."))
-                            .font(vaz(12))
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal:false,vertical:true)
-                        Button(opt.t("باز کردن تنظیمات اعلان‌ها","Open Notification Settings")) {
-                            AgendaReminders.openSystemNotificationSettings()
-                        }
+            } else {
+                Text(opt.t("خاموش","Off"))
+                    .font(vaz(12))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth:.infinity)
+                    .padding(.vertical,6)
+                    .background(pillBg,in:RoundedRectangle(cornerRadius:8))
+                    .opacity(0.6)
+            }
+        }
+        .padding(12)
+        .frame(width:154,alignment:.leading)
+        .frame(maxHeight:.infinity,alignment:.top)
+        .background(cardBg,in:RoundedRectangle(cornerRadius:12))
+        .overlay(RoundedRectangle(cornerRadius:12).stroke(cardBorder,lineWidth:1))
+    }
+
+    private var dateBentoCard: some View {
+        VStack(alignment:.leading,spacing:10) {
+            HStack(spacing:6) {
+                Text(item.kind == .event ? opt.t("تاریخ و ساعت","Date & Time") : opt.t("تاریخ","Date"))
+                    .font(vaz(11,bold:true))
+                    .foregroundStyle(.secondary)
+                Spacer(minLength:4)
+                if item.kind == .event {
+                    Text(opt.t("تمام‌روز","All day"))
+                        .font(vaz(11))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            HStack(spacing:6) {
+                DatePickerButton(kind:opt.primary,selection:startDay,
+                                 label:item.kind == .task ? startDay.label(opt.primary) : startDay.shortLabel(opt.primary),
+                                 pillBackground:pillBg,isPresented:$dateOpen) { day in
+                    let calendar = CivilDay.calendar(.gregorian,opt.zone)
+                    let time = calendar.dateComponents([.hour,.minute],from:picked)
+                    if let instant = calendar.date(from:DateComponents(year:day.year,month:day.month,day:day.day,hour:time.hour,minute:time.minute)) { picked = instant }
+                }
+                if item.kind == .event {
+                    FastTimePicker(title:opt.t("ساعت","Time"),opt:opt,minutes:eventTime,
+                                   expanded:timeExpansion(.event),showTitle:false,compactPill:pillBg)
+                        .disabled(!timed)
+                        .opacity(timed ? 1 : 0.38)
+                }
+                Spacer(minLength:2)
+                if item.kind == .event {
+                    Toggle(opt.t("تمام‌روز","All day"),isOn:Binding(get:{ !timed },set:{ timed = !$0 }))
+                        .labelsHidden()
+                        .toggleStyle(.switch)
                         .controlSize(.small)
-                    }
-                    .frame(maxWidth:.infinity,alignment:.leading)
                 }
             }
         }
-        .labeledContentStyle(SettingsLabelStyle())
-        .toggleStyle(SettingsSwitchStyle())
-        .padding(14)
-        .background(.quaternary.opacity(0.45),in:RoundedRectangle(cornerRadius:12))
+        .padding(12)
+        .frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
+        .background(cardBg,in:RoundedRectangle(cornerRadius:12))
+        .overlay(RoundedRectangle(cornerRadius:12).stroke(cardBorder,lineWidth:1))
     }
 
     private var eventTime: Binding<Int> {
@@ -382,70 +647,112 @@ struct ItemEditor: View {
         }
     }
 
-    var bodyLimit: CGFloat { min(540,max(180,(NSScreen.main?.visibleFrame.height ?? 700) - 180)) }
+    private var titleField: some View {
+        TextField(opt.t("عنوان","Subject"),text:$item.title,selection:$titleSelection)
+            .font(vaz(16)).textFieldStyle(.plain).padding(11)
+            .background(.background,in:RoundedRectangle(cornerRadius:10))
+            .overlay {
+                titleOutline.allowsHitTesting(false)
+            }
+            .focused($focus).onSubmit(save)
+            .onChange(of:titleSelection) { _, selection in
+                guard placingInitialCaret, let selection else { return }
+                placingInitialCaret = false
+                // AppKit can select the existing title when the field first becomes active.
+                if !selection.isInsertion {
+                    titleSelection = TextSelection(insertionPoint:item.title.endIndex)
+                }
+            }
+    }
+
+    var bodyLimit: CGFloat { min(680,max(240,(NSScreen.main?.visibleFrame.height ?? 760) - 140)) }
     private var editorFields: some View {
-        VStack(alignment:.leading,spacing:14) {
-            VStack(alignment:.leading,spacing:5) {
-                Text(opt.t("عنوان","Subject")).font(vaz(12,bold:true)).accessibilityHidden(true)
-                TextField(opt.t("عنوان","Subject"),text:$item.title,selection:$titleSelection)
-                    .font(vaz(16)).textFieldStyle(.plain).padding(12)
-                    .background(.background,in:RoundedRectangle(cornerRadius:10))
-                    .overlay {
-                        titleOutline.allowsHitTesting(false)
-                    }
-                    .focused($focus).onSubmit(save)
-                    .onChange(of:titleSelection) { _, selection in
-                        guard placingInitialCaret, let selection else { return }
-                        placingInitialCaret = false
-                        // AppKit can select the existing title when the field first becomes active.
-                        if !selection.isInsertion {
-                            titleSelection = TextSelection(insertionPoint:item.title.endIndex)
-                        }
-                    }
+        VStack(alignment:.leading,spacing:12) {
+            HStack(alignment:.top,spacing:10) {
+                dateBentoCard
+                if item.apple == nil {
+                    alertBentoCard
+                }
             }
-            VStack(alignment:.leading,spacing:10) {
-                LabeledContent(opt.t("تاریخ","Date")) {
-                    DatePickerButton(kind:opt.primary,selection:startDay,label:startDay.label(opt.primary),
-                                     isPresented:$dateOpen) { day in
-                        let calendar = CivilDay.calendar(.gregorian,opt.zone)
-                        let time = calendar.dateComponents([.hour,.minute],from:picked)
-                        if let instant = calendar.date(from:DateComponents(year:day.year,month:day.month,day:day.day,hour:time.hour,minute:time.minute)) { picked = instant }
+            .fixedSize(horizontal:false,vertical:true)
+            if item.apple == nil && item.reminderMinutes != nil && !opt.checkpoint && reminders.notificationsBlocked {
+                VStack(alignment:.leading,spacing:6) {
+                    Text(opt.t("اعلان‌های DalCalendar در تنظیمات مک غیرفعال هستند.",
+                               "Notifications for DalCalendar are disabled in System Settings."))
+                        .font(vaz(12))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal:false,vertical:true)
+                    Button(opt.t("باز کردن تنظیمات اعلان‌ها","Open Notification Settings")) {
+                        AgendaReminders.openSystemNotificationSettings()
                     }
+                    .controlSize(.small)
                 }
-                if item.kind == .event {
-                    Divider()
-                    Toggle(opt.t("تمام‌روز","All day"),isOn:Binding(get:{ !timed },set:{ timed = !$0 })).toggleStyle(.switch)
-                    if timed {
-                        timePicker(.event,minutes:eventTime)
-                    }
-                }
-            }.labeledContentStyle(SettingsLabelStyle()).padding(14).background(.quaternary.opacity(0.45),in:RoundedRectangle(cornerRadius:12))
+                .frame(maxWidth:.infinity,alignment:.leading)
+                .padding(12)
+                .background(.quaternary.opacity(0.45),in:RoundedRectangle(cornerRadius:12))
+            }
             repeatSettings
-            if item.apple == nil {
-                reminderSettings
-            }
             if !opt.checkpoint {
                 if let link = item.apple {
-                    LabeledContent(opt.t("محل ذخیره","Destination"),value:link.displayName)
+                    LabeledContent(opt.t("محل ذخیره","Destination")) {
+                        HStack(spacing:4) {
+                            Circle().fill(link.color ?? .blue).frame(width:8,height:8)
+                            Text(link.displayName)
+                        }
+                        .environment(\.layoutDirection,.leftToRight)
+                    }
                         .labeledContentStyle(SettingsLabelStyle())
-                        .padding(14)
-                        .background(.quaternary.opacity(0.45),in:RoundedRectangle(cornerRadius:12))
+                        .padding(12)
+                        .background(cardBg,in:RoundedRectangle(cornerRadius:12))
+                        .overlay(RoundedRectangle(cornerRadius:12).stroke(cardBorder,lineWidth:1))
                 } else if !isExisting {
                     let destinations = apple.writableDestinations(for:item.kind)
                     if !destinations.isEmpty {
+                        let selectedDest = destinations.first(where:{ $0.id == destinationCalendarID })
+                        let destLabel = selectedDest?.displayName ?? opt.t("روی این مک","On this Mac")
+                        let destColor = selectedDest?.color ?? Color.secondary
                         LabeledContent(opt.t("محل ذخیره","Destination")) {
-                            Picker(opt.t("محل ذخیره","Destination"),selection:$destinationCalendarID) {
-                                Text(opt.t("روی این مک","On this Mac")).tag("")
-                                ForEach(destinations) { cal in
-                                    Text(cal.displayName).tag(cal.id)
+                            Button { destMenuOpen.toggle() } label: {
+                                HStack(spacing:6) {
+                                    Circle().fill(destColor).frame(width:8,height:8)
+                                    Text(destLabel)
+                                        .font(vaz(12))
+                                        .lineLimit(1)
+                                    Image(systemName:destMenuOpen ? "chevron.up" : "chevron.down")
+                                        .font(.system(size:8,weight:.semibold))
+                                        .foregroundStyle(.secondary)
+                                }
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal,10).padding(.vertical,6)
+                                .background(pillBg,in:RoundedRectangle(cornerRadius:8))
+                                .contentShape(Rectangle())
+                                .environment(\.layoutDirection,.leftToRight)
+                            }
+                            .buttonStyle(.plain)
+                            .background {
+                                PickerPopover(isPresented:$destMenuOpen,placement:.below,tintPill:true) {
+                                    VStack(spacing:4) {
+                                        destinationRow(title:opt.t("روی این مک","On this Mac"),color:.secondary,selected:destinationCalendarID.isEmpty) {
+                                            destinationCalendarID = ""
+                                            destMenuOpen = false
+                                        }
+                                        ForEach(destinations) { cal in
+                                            destinationRow(title:cal.displayName,color:cal.color,selected:destinationCalendarID == cal.id) {
+                                                destinationCalendarID = cal.id
+                                                destMenuOpen = false
+                                            }
+                                        }
+                                    }
+                                    .padding(6)
+                                    .frame(minWidth:210)
+                                    .environment(\.layoutDirection,.leftToRight)
                                 }
                             }
-                            .labelsHidden()
-                            .disabled(item.rule != nil)
                         }
                         .labeledContentStyle(SettingsLabelStyle())
-                        .padding(14)
-                        .background(.quaternary.opacity(0.45),in:RoundedRectangle(cornerRadius:12))
+                        .padding(12)
+                        .background(cardBg,in:RoundedRectangle(cornerRadius:12))
+                        .overlay(RoundedRectangle(cornerRadius:12).stroke(cardBorder,lineWidth:1))
                     }
                 }
             }
@@ -740,6 +1047,8 @@ struct Preferences: View {
                 LabeledContent(countdownTitle) {
                     CountdownColorPicker(title:countdownTitle,persian:opt.fa,selection:$opt.countdownColor)
                 }
+                Toggle(opt.t("پس‌زمینهٔ تیره برای شمارش معکوس","Dark countdown background"),isOn:$opt.darkCountdownCard)
+                Toggle(opt.t("پس‌زمینهٔ تیره برای تقویم ماهانه","Dark month grid"),isOn:$opt.darkMonthGrid)
             }
             SettingsGroup(opt.t("تکرار در ماه‌های کوتاه","Shorter months")) {
                 settingsPicker(opt.t("روز ناموجود","Missing date"),selection:$skipMissing) {

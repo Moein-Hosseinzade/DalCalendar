@@ -17,6 +17,8 @@ import Foundation
         options.menuBarAgendaIndicator = .countBadge
         options.menuBarDateFormat = .bothCalendars
         options.countdownColor = .plum
+        options.darkCountdownCard = true
+        options.darkMonthGrid = true
         options.keepPopupOpen = false
         let json = try JSONEncoder().encode(LocalBackup(items:read.items,options:options))
         let backup = try JSONDecoder().decode(LocalBackup.self,from:json)
@@ -27,16 +29,24 @@ import Foundation
         precondition(CountdownColor.allCases.count == 20)
         precondition(Options(checkpoint:true).countdownColor == .cobalt)
         precondition(backup.countdownColor == .plum)
+        precondition(Options(checkpoint:true).darkCountdownCard == false)
+        precondition(backup.darkCountdownCard == true)
+        precondition(Options(checkpoint:true).darkMonthGrid == false)
+        precondition(backup.darkMonthGrid == true)
         precondition(Options(checkpoint:true).keepPopupOpen == true)
         precondition(backup.keepPopupOpen == false)
         var legacyJSON = try JSONSerialization.jsonObject(with:json) as! [String:Any]
         legacyJSON.removeValue(forKey:"menuBarDateFormat")
         legacyJSON.removeValue(forKey:"countdownColor")
+        legacyJSON.removeValue(forKey:"darkCountdownCard")
+        legacyJSON.removeValue(forKey:"darkMonthGrid")
         legacyJSON.removeValue(forKey:"keepPopupOpen")
         let legacy = try JSONDecoder().decode(LocalBackup.self,from:JSONSerialization.data(withJSONObject:legacyJSON))
         try legacy.validate()
         precondition(legacy.menuBarDateFormat == nil)
         precondition(legacy.countdownColor == nil)
+        precondition(legacy.darkCountdownCard == nil)
+        precondition(legacy.darkMonthGrid == nil)
         precondition(legacy.keepPopupOpen == nil)
         let migratedURL = dir.appendingPathComponent("DalCalendar/agenda.json")
         let legacyData = try Data(contentsOf:url)
@@ -116,6 +126,14 @@ import Foundation
         precondition(regionalHolidays(CivilDay(2026,11,26),regions:regions).map(\.region) == ["US"])
         a.remove(task)
         precondition(a.items == [event])
+        // Sort order: all-day events -> timed events (ascending) -> unchecked tasks -> checked tasks.
+        let sortStore = Agenda(file:nil)
+        sortStore.put(AgendaItem(kind:.task,title:"Checked task",date:day,done:true))
+        sortStore.put(AgendaItem(kind:.task,title:"Unchecked task",date:day,done:false))
+        sortStore.put(AgendaItem(kind:.event,title:"Afternoon",date:day,start:day.noon.addingTimeInterval(7200)))
+        sortStore.put(AgendaItem(kind:.event,title:"Morning",date:day,start:day.noon.addingTimeInterval(-7200)))
+        sortStore.put(AgendaItem(kind:.event,title:"All day",date:day))
+        precondition(sortStore.on(day,CivilDay.utc).map(\.title) == ["All day","Morning","Afternoon","Unchecked task","Checked task"])
         func update(_ tag: String, code: Int = 200) -> GitHubUpdateStatus {
             GitHubUpdateStatus.result(data:Data(#"{"tag_name":"\#(tag)"}"#.utf8),
                                       statusCode:code,installedVersion:"0.12.4")

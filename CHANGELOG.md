@@ -2,6 +2,25 @@
 
 ---
 
+## 1.2.0 (build 52) — 2026-12-03
+
+### Added
+
+- Added **Dark countdown background** (`پس‌زمینهٔ تیره برای شمارش معکوس`) and **Dark month grid** (`پس‌زمینهٔ تیره برای تقویم ماهانه`) toggles under **Settings → Calendars → Date display** to independently switch the New Year countdown card and month grid between the default frosted light background and a dark translucent card.
+- Displayed each calendar and reminder list’s assigned color dot (with 4pt spacing) in all Destination pickers (Item Editor and **Settings → Data** default destinations), on existing Apple items in the editor, and on macOS Reminder rows in the popup agenda.
+- Added a centered scroll-indicator triangle at the bottom of the popup agenda list (with scrollbars hidden) whenever more than 9 tasks/events are shown, smoothly rotating upward (`180°`) once scrolled to the bottom of the list.
+- Enabled the **Destination** (`محل ذخیره`) picker for repeating events and tasks, creating native `EKRecurrenceRule` schedules (daily, weekly, monthly, yearly + optional end date) directly in macOS Calendar and Reminders.
+- Persisted `darkCountdownCard` and `darkMonthGrid` in `Options` and `LocalBackup` (backward-compatible with older backups) and added round-trip checks in `Tests/AgendaChecks.swift`.
+
+### Modified
+
+- Redesigned the Task/Event editor (`ItemEditor` in `Controls.swift`) with a vertical charcoal tab rail (`رویداد` / `کار` + bottom Trash button), pinned pixel-aligned Subject field, and a 2-column Bento row pairing Date/Time/All-Day beside the Alert switch and timing picker (`500pt` width, with `FastTimePicker` compact `showTitle: false` mode).
+- Updated daily agenda sorting (`Agenda.on(_:_:)`) to order items cleanly as: all-day events → timed events by ascending time → unchecked tasks → checked tasks.
+
+### Removed
+
+- No removals.
+
 ## 1.1.1 (build 51) — 2026-12-03
 
 ### Added

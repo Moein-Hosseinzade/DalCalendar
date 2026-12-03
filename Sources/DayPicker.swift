@@ -5,6 +5,12 @@ extension CivilDay {
         let p = parts(kind)
         return kind == .persian ? "\(digits(p.day!)) \(heading(self,kind))" : "\(westernMonths[month-1]) \(day), \(year)"
     }
+    func shortLabel(_ kind: Calendar.Identifier) -> String {
+        let p = parts(kind)
+        return kind == .persian
+            ? "\(digits(p.day!)) \(persianMonths[p.month!-1])"
+            : "\(String(westernMonths[month-1].prefix(3))) \(day)"
+    }
     static func parse(_ input: String, kind: Calendar.Identifier) -> Self? {
         let ascii = input.map { c in c.wholeNumberValue.map(String.init) ?? String(c) }.joined()
         let pieces = ascii.split(omittingEmptySubsequences:false,whereSeparator:{ "/-.".contains($0) })
@@ -22,17 +28,33 @@ struct DatePickerButton: View {
     let selection: CivilDay
     let label: String
     var earliest: CivilDay? = nil
+    var pillBackground: Color? = nil
     @Binding var isPresented: Bool
     let choose: (CivilDay) -> Void
 
     var body: some View {
-        Button { isPresented.toggle() } label: {
-            HStack {
-                Text(label)
-                Image(systemName:"calendar")
+        Group {
+            if let pillBackground {
+                Button { isPresented.toggle() } label: {
+                    Text(label)
+                        .font(vaz(12,bold:true))
+                        .lineLimit(1)
+                        .foregroundStyle(isPresented ? Color.accentColor : Color.primary)
+                        .padding(.horizontal,10).padding(.vertical,6)
+                        .background(pillBackground,in:RoundedRectangle(cornerRadius:8))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            } else {
+                Button { isPresented.toggle() } label: {
+                    HStack {
+                        Text(label)
+                        Image(systemName:"calendar")
+                    }
+                }
+                .tint(isPresented ? .accentColor : nil)
             }
         }
-        .tint(isPresented ? .accentColor : nil)
         .background {
             PickerPopover(isPresented:$isPresented,placement:.left) {
                 DayPicker(kind:kind,selection:selection,earliest:earliest) { day in

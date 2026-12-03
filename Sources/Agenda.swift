@@ -95,9 +95,18 @@ struct AgendaItem: Identifiable, Codable, Equatable {
             return true
         } catch { problem = error.localizedDescription; return false }
     }
+    private static func sortRank(_ item: AgendaItem) -> Int {
+        switch item.kind {
+        case .event: return item.start == nil ? 0 : 1
+        case .task: return item.done ? 3 : 2
+        }
+    }
     func on(_ day: CivilDay, _ zone: TimeZone) -> [AgendaItem] {
-        instances(day,zone).sorted {
-            ($0.done ? 1 : 0,$0.start ?? .distantPast,$0.title) < ($1.done ? 1 : 0,$1.start ?? .distantPast,$1.title)
+        instances(day,zone).sorted { a, b in
+            let ra = Self.sortRank(a), rb = Self.sortRank(b)
+            if ra != rb { return ra < rb }
+            if let sa = a.start, let sb = b.start, sa != sb { return sa < sb }
+            return a.title.localizedStandardCompare(b.title) == .orderedAscending
         }
     }
 }
@@ -110,6 +119,8 @@ struct AgendaItem: Identifiable, Codable, Equatable {
     @Published var menuBarDateFormat: MenuBarDateFormat { didSet { save(menuBarDateFormat.rawValue,"menuBarDateFormat") } }
     @Published var menuBarAgendaIndicator: MenuBarAgendaIndicator { didSet { save(menuBarAgendaIndicator.rawValue,"menuBarAgendaIndicator") } }
     @Published var countdownColor: CountdownColor { didSet { save(countdownColor.rawValue,"countdownColor") } }
+    @Published var darkCountdownCard: Bool { didSet { save(darkCountdownCard,"darkCountdownCard") } }
+    @Published var darkMonthGrid: Bool { didSet { save(darkMonthGrid,"darkMonthGrid") } }
     @Published var keepPopupOpen: Bool { didSet { save(keepPopupOpen,"keepPopupOpen") } }
     @Published var secondary: Bool { didSet { save(secondary,"secondary") } }
     @Published var tehran: Bool { didSet { save(tehran,"tehran") } }
@@ -139,6 +150,8 @@ struct AgendaItem: Identifiable, Codable, Equatable {
         menuBarDateFormat = checkpoint ? .day : d.string(forKey:"menuBarDateFormat").flatMap(MenuBarDateFormat.init(rawValue:)) ?? .day
         menuBarAgendaIndicator = checkpoint ? .doubleDot : d.string(forKey:"menuBarAgendaIndicator").flatMap(MenuBarAgendaIndicator.init(rawValue:)) ?? .doubleDot
         countdownColor = checkpoint ? .cobalt : d.string(forKey:"countdownColor").flatMap(CountdownColor.init(rawValue:)) ?? .cobalt
+        darkCountdownCard = !checkpoint && d.bool(forKey:"darkCountdownCard")
+        darkMonthGrid = !checkpoint && d.bool(forKey:"darkMonthGrid")
         keepPopupOpen = checkpoint || (d.object(forKey:"keepPopupOpen") as? Bool ?? true)
         secondary = checkpoint || (d.object(forKey:"secondary") as? Bool ?? true)
         tehran = d.bool(forKey:"tehran")
@@ -164,6 +177,8 @@ struct LocalBackup: Codable {
     let menuBarDateFormat: MenuBarDateFormat?
     let menuBarAgendaIndicator: MenuBarAgendaIndicator?
     let countdownColor: CountdownColor?
+    let darkCountdownCard: Bool?
+    let darkMonthGrid: Bool?
     let keepPopupOpen: Bool?
     let version: Int
     let items: [AgendaItem]
@@ -177,6 +192,8 @@ struct LocalBackup: Codable {
         menuBarDateFormat = o.menuBarDateFormat
         menuBarAgendaIndicator = o.menuBarAgendaIndicator
         countdownColor = o.countdownColor
+        darkCountdownCard = o.darkCountdownCard
+        darkMonthGrid = o.darkMonthGrid
         keepPopupOpen = o.keepPopupOpen
         persianPrimary = o.persianPrimary; secondary = o.secondary; tehran = o.tehran
         names = o.names; religious = o.religious; cultural = o.cultural
@@ -202,6 +219,8 @@ struct LocalBackup: Codable {
         if let menuBarDateFormat { o.menuBarDateFormat = menuBarDateFormat }
         if let menuBarAgendaIndicator { o.menuBarAgendaIndicator = menuBarAgendaIndicator }
         if let countdownColor { o.countdownColor = countdownColor }
+        if let darkCountdownCard { o.darkCountdownCard = darkCountdownCard }
+        if let darkMonthGrid { o.darkMonthGrid = darkMonthGrid }
         if let keepPopupOpen { o.keepPopupOpen = keepPopupOpen }
         o.secondary = secondary; o.tehran = tehran; o.names = names; o.religious = religious
         o.cultural = cultural; o.followRegion = followRegion; o.us = us; o.ca = ca

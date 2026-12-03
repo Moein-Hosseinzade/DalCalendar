@@ -36,6 +36,7 @@ enum PickerPlacement {
 struct PickerPopover<Content: View>: NSViewRepresentable {
     @Binding var isPresented: Bool
     let placement: PickerPlacement
+    var tintPill: Bool = false
     @ViewBuilder var content: () -> Content
 
     func makeNSView(context: Context) -> NSView { NSView() }
@@ -57,7 +58,7 @@ struct PickerPopover<Content: View>: NSViewRepresentable {
                       coordinator.presentation?.wrappedValue == true else { return }
                 let host = NSHostingController(rootView:content())
                 coordinator.host = host
-                coordinator.panel.present(at:anchor,view:host.view,placement:placement) { [weak coordinator] in
+                coordinator.panel.present(at:anchor,view:host.view,placement:placement,tintPill:tintPill) { [weak coordinator] in
                     coordinator?.host = nil
                     coordinator?.presentation?.wrappedValue = false
                 }
@@ -77,6 +78,75 @@ struct PickerPopover<Content: View>: NSViewRepresentable {
     }
 }
 
+@MainActor private final class PickerBackdropView: NSView {
+    var pointerEdge: NSRectEdge = .maxY
+    var pointerOffset: CGFloat = 0
+    var pointerHeight: CGFloat = 9
+    var isDark = false
+    var tintPill = false
+
+    override func draw(_ dirtyRect: NSRect) {
+        let body = bounds.insetBy(dx:0.5,dy:0.5)
+        guard body.width > pointerHeight, body.height > pointerHeight else { return }
+        let r: CGFloat = 14
+        let path = NSBezierPath()
+        let rect: NSRect
+        let tip = NSBezierPath()
+        switch pointerEdge {
+        case .maxX:
+            let right = body.maxX - pointerHeight
+            rect = NSRect(x:body.minX,y:body.minY,width:right - body.minX,height:body.height)
+            tip.move(to:NSPoint(x:right - 1,y:pointerOffset - 8))
+            tip.line(to:NSPoint(x:body.maxX,y:pointerOffset))
+            tip.line(to:NSPoint(x:right - 1,y:pointerOffset + 8))
+        case .minX:
+            let left = body.minX + pointerHeight
+            rect = NSRect(x:left,y:body.minY,width:body.maxX - left,height:body.height)
+            tip.move(to:NSPoint(x:left + 1,y:pointerOffset - 8))
+            tip.line(to:NSPoint(x:body.minX,y:pointerOffset))
+            tip.line(to:NSPoint(x:left + 1,y:pointerOffset + 8))
+        case .minY:
+            let bottom = body.minY + pointerHeight
+            rect = NSRect(x:body.minX,y:bottom,width:body.width,height:body.maxY - bottom)
+            tip.move(to:NSPoint(x:pointerOffset - 8,y:bottom + 1))
+            tip.line(to:NSPoint(x:pointerOffset,y:body.minY))
+            tip.line(to:NSPoint(x:pointerOffset + 8,y:bottom + 1))
+        default:
+            let top = body.maxY - pointerHeight
+            rect = NSRect(x:body.minX,y:body.minY,width:body.width,height:top - body.minY)
+            tip.move(to:NSPoint(x:pointerOffset - 8,y:top - 1))
+            tip.line(to:NSPoint(x:pointerOffset,y:body.maxY))
+            tip.line(to:NSPoint(x:pointerOffset + 8,y:top - 1))
+        }
+        tip.close()
+        path.appendRoundedRect(rect,xRadius:r,yRadius:r)
+
+        let fillColor: NSColor
+        if tintPill {
+            fillColor = isDark
+                ? NSColor(srgbRed:0.169,green:0.184,blue:0.231,alpha:1)
+                : NSColor(srgbRed:0.945,green:0.961,blue:0.976,alpha:1)
+        } else {
+            fillColor = isDark
+                ? NSColor(srgbRed:0.137,green:0.149,blue:0.188,alpha:1)
+                : NSColor.white
+        }
+        let strokeColor = isDark
+            ? NSColor(srgbRed:0.192,green:0.208,blue:0.259,alpha:1)
+            : NSColor(srgbRed:0.886,green:0.910,blue:0.941,alpha:1)
+
+        fillColor.setFill()
+        path.fill()
+        tip.fill()
+        strokeColor.setStroke()
+        path.lineWidth = 1
+        path.stroke()
+        // Cover the stroke seam under the pointer base so the arrow merges seamlessly.
+        fillColor.setFill()
+        tip.fill()
+    }
+}
+
 @MainActor private final class PickerPanel: NSPanel {
     private var onDismiss: (() -> Void)?
     private var localClick: Any?
@@ -93,7 +163,7 @@ struct PickerPopover<Content: View>: NSViewRepresentable {
         setAccessibilityRole(.popover)
     }
 
-    func present(at anchor: NSView, view: NSView, placement: PickerPlacement, onDismiss: @escaping () -> Void) {
+    func present(at anchor: NSView, view: NSView, placement: PickerPlacement, tintPill: Bool = false, onDismiss: @escaping () -> Void) {
         guard let parent = anchor.window, let screen = parent.screen, !anchor.visibleRect.isEmpty else {
             onDismiss()
             return
@@ -104,21 +174,21 @@ struct PickerPopover<Content: View>: NSViewRepresentable {
         let button = parent.convertToScreen(anchor.convert(anchor.bounds,to:nil))
         let fit = view.fittingSize
         let size = CGSize(width:ceil(fit.width),height:ceil(fit.height))
-        let glass = PopupGlass()
-        glass.material = .popover
-        glass.blendingMode = .behindWindow
-        glass.state = .active
-        let layout = placement.layout(anchor:button,visible:screen.visibleFrame,content:size,pointer:glass.pointerHeight)
-        glass.pointerEdge = layout.edge
-        glass.pointerOffset = layout.offset
-        glass.frame = CGRect(origin:.zero,size:layout.frame.size)
-        let container = NSView(frame:glass.frame)
-        container.addSubview(glass)
+        let backdrop = PickerBackdropView()
+        let layout = placement.layout(anchor:button,visible:screen.visibleFrame,content:size,pointer:backdrop.pointerHeight)
+        backdrop.pointerEdge = layout.edge
+        backdrop.pointerOffset = layout.offset
+        backdrop.isDark = parent.effectiveAppearance.bestMatch(from:[.darkAqua,.aqua]) == .darkAqua
+        backdrop.tintPill = tintPill
+        backdrop.frame = CGRect(origin:.zero,size:layout.frame.size)
+        let container = NSView(frame:backdrop.frame)
+        container.addSubview(backdrop)
         view.frame = CGRect(origin:layout.contentOrigin,size:size)
         container.addSubview(view)
         contentView = container
         setFrame(layout.frame,display:false)
-        glass.updateShape()
+        backdrop.needsDisplay = true
+        invalidateShadow()
         parent.addChildWindow(self,ordered:.above)
         makeKeyAndOrderFront(nil)
         localClick = NSEvent.addLocalMonitorForEvents(matching:[.leftMouseDown,.rightMouseDown,.otherMouseDown,.scrollWheel]) { [weak self, weak anchor] event in

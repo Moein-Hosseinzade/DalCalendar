@@ -58,7 +58,7 @@ private final class MockAppleBackend: AppleStoreBackend {
             duration: item.start != nil ? 3600 : nil,
             span: item.start == nil ? 1 : nil,
             colorHex: cal.colorHex,
-            recurring: false
+            recurring: item.rule != nil
         )
         if item.kind == .event { events.append(created) } else { reminders.append(created) }
     }
@@ -174,6 +174,13 @@ private final class MockAppleBackend: AppleStoreBackend {
         precondition(sync.createItem(newEvent,calendarID:"ic-home"))
         await sync.refresh()
         precondition(agenda.externalItems.contains(where:{ $0.title == "Lunch" && $0.apple?.sourceTitle == "iCloud" }))
+
+        // Create a repeating event in an external account calendar.
+        var repeatingEvent = AgendaItem(kind:.event,title:"Gym",date:today,start:today.noon.addingTimeInterval(7200))
+        repeatingEvent.rule = RepeatRule(unit:.weekly,zoneID:"UTC")
+        precondition(sync.createItem(repeatingEvent,calendarID:"g-work"))
+        await sync.refresh()
+        precondition(agenda.externalItems.contains(where:{ $0.title == "Gym" && $0.apple?.recurring == true }))
 
         // Toggle reminder completion via Agenda.
         let reminder = agenda.overdue(before:today,zone:CivilDay.utc)[0]

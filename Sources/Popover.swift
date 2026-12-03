@@ -42,6 +42,7 @@ struct CalendarPanel: View {
     @State var today: CivilDay
     @State var selected: CivilDay
     @State private var overdueOpen = false
+    @State private var agendaAtBottom = false
     let heightLimit: CGFloat
     init(_ options: Options, _ store: Agenda, limit: CGFloat, initialDay: CivilDay? = nil, about: @escaping () -> Void = {}, updates: @escaping () -> Void = {}, convert: @escaping (CivilDay) -> Void = {_ in}, prefs: @escaping () -> Void, edit: @escaping (AgendaItem) -> Void) {
         self.about = about; self.updates = updates; self.convert = convert
@@ -73,7 +74,16 @@ struct CalendarPanel: View {
                     calendarGrid
                 }
                 .padding(.horizontal,5).padding(.vertical,8)
-                .background(.regularMaterial.opacity(0.38),in:RoundedRectangle(cornerRadius:15))
+                .background {
+                    if opt.darkMonthGrid {
+                        RoundedRectangle(cornerRadius:15)
+                            .fill(Color(red:0.11,green:0.11,blue:0.13).opacity(colorScheme == .dark ? 0.72 : 0.78))
+                    } else {
+                        RoundedRectangle(cornerRadius:15)
+                            .fill(.regularMaterial.opacity(0.38))
+                    }
+                }
+                .environment(\.colorScheme,opt.darkMonthGrid ? .dark : colorScheme)
                 agendaView
             }.padding(.horizontal,10).padding(.bottom,10)
         }
@@ -85,7 +95,10 @@ struct CalendarPanel: View {
             guard let key = note.object as? CalendarGridKey else { return }
             selected = CalendarGridNavigation.nextDay(from:selected,today:today,primary:primary,key:key)
         }
-        .onChange(of:selected,initial:true) { _,day in if !opt.checkpoint { AppleCalendarSync.shared.showMonth(day) } }
+        .onChange(of:selected,initial:true) { _,day in
+            agendaAtBottom = false
+            if !opt.checkpoint { AppleCalendarSync.shared.showMonth(day) }
+        }
         .onChange(of:opt.tehran) { _,_ in refreshToday() }
         .alert(opt.t("ذخیرهٔ اطلاعات","Agenda storage"),isPresented:Binding(get:{agenda.problem != nil},set:{ if !$0 { agenda.problem = nil } })) {
             Button(opt.t("باشه","OK")) { agenda.problem = nil }
@@ -157,20 +170,31 @@ struct CalendarPanel: View {
         let remaining = opt.t("\(digits(p.remaining)) روز تا \(newYear)",
                               "\(p.remaining) \(p.remaining == 1 ? "day" : "days") to \(newYear)")
         let percentage = Int((p.fraction * 100).rounded())
-        let accent = opt.countdownColor.color(in:colorScheme)
+        let darkCard = opt.darkCountdownCard
+        let accent = opt.countdownColor.color(in:darkCard ? .dark : colorScheme)
+        let track = darkCard ? Color.white.opacity(0.20) : accent.opacity(0.13)
+        let textColor = darkCard ? Color.white.opacity(0.92) : opt.countdownColor.color(in:colorScheme,forText:true)
         return HStack(spacing:8) {
             Text(opt.fa ? "\(digits(percentage))٪" : "\(percentage)%").monospacedDigit()
             GeometryReader { proxy in
                 ZStack(alignment:.leading) {
-                    Capsule().fill(accent.opacity(0.13))
+                    Capsule().fill(track)
                     Capsule().fill(accent).frame(width:proxy.size.width * p.fraction)
                 }
             }.frame(height:2).accessibilityLabel(persian
                 ? opt.t("سال شمسی","Persian year") : opt.t("سال میلادی","Gregorian year"))
             Text(remaining)
-        }.font(vaz(10)).foregroundStyle(opt.countdownColor.color(in:colorScheme,forText:true))
+        }.font(vaz(10)).foregroundStyle(textColor)
          .padding(.horizontal,10).padding(.vertical,6)
-         .background(.regularMaterial.opacity(0.38),in:RoundedRectangle(cornerRadius:12))
+         .background {
+             if darkCard {
+                 RoundedRectangle(cornerRadius:12)
+                     .fill(Color(red:0.11,green:0.11,blue:0.13).opacity(colorScheme == .dark ? 0.72 : 0.78))
+             } else {
+                 RoundedRectangle(cornerRadius:12)
+                     .fill(.regularMaterial.opacity(0.38))
+             }
+         }
          .padding(.top,10).padding(.bottom,2)
     }
     var monthHeader: some View {
@@ -215,9 +239,10 @@ struct CalendarPanel: View {
         return Button { selected = day } label:{
             ZStack {
                 if active {
+                    let gridDark = opt.darkMonthGrid || colorScheme == .dark
                     Circle().fill(day == today
-                                  ? todayColor.opacity(colorScheme == .dark ? 0.24 : 0.67)
-                                  : Color.primary.opacity(0.105))
+                                  ? todayColor.opacity(gridDark ? 0.28 : 0.67)
+                                  : Color.primary.opacity(gridDark ? 0.16 : 0.105))
                         .frame(width:44,height:44)
                 }
                 else if day == today {
@@ -247,14 +272,44 @@ struct CalendarPanel: View {
             .accessibilityValue(summary.total == 0 ? "" : opt.t("\(digits(summary.total)) مورد","\(summary.total) agenda items"))
             .accessibilityAddTraits(active ? .isSelected : [])
     }
+    private var visibleAgendaItemCount: Int {
+        rows.count + (overdueOpen ? overdue.count : 0) + tomorrow.count
+    }
     var agendaView: some View {
         let gridHeight = CGFloat(selected.grid(primary).count / 7) * 44
         let room = max(60,heightLimit - gridHeight - 225)
-        return ViewThatFits(in:.vertical) {
-            agendaContent.fixedSize(horizontal:false,vertical:true)
-            ScrollView { agendaContent }.frame(height:room)
-        }.frame(maxHeight:room).fixedSize(horizontal:false,vertical:true)
-
+        let showScrollTriangle = visibleAgendaItemCount > 9
+        let maxHeight = showScrollTriangle ? min(room,300) : room
+        let scrollHeight = showScrollTriangle ? max(60,maxHeight - 16) : maxHeight
+        return VStack(spacing:2) {
+            if showScrollTriangle {
+                ScrollView { agendaContent }
+                    .scrollIndicators(.never)
+                    .onScrollGeometryChange(for:Bool.self) { geo in
+                        let maxOffset = max(0,geo.contentSize.height - geo.containerSize.height)
+                        return maxOffset > 1 && (geo.contentOffset.y + geo.contentInsets.top) >= maxOffset - 2
+                    } action: { _,atBottom in
+                        agendaAtBottom = atBottom
+                    }
+                    .frame(height:scrollHeight)
+                Image(systemName:"arrowtriangle.down.fill")
+                    .font(.system(size:8))
+                    .foregroundStyle(.secondary.opacity(0.8))
+                    .rotationEffect(.degrees(agendaAtBottom ? 180 : 0))
+                    .animation(.easeInOut(duration:0.18),value:agendaAtBottom)
+                    .frame(maxWidth:.infinity)
+                    .frame(height:14)
+                    .accessibilityHidden(true)
+            } else {
+                ViewThatFits(in:.vertical) {
+                    agendaContent.fixedSize(horizontal:false,vertical:true)
+                    ScrollView { agendaContent }
+                        .scrollIndicators(.never)
+                        .frame(height:room)
+                }.frame(maxHeight:room).fixedSize(horizontal:false,vertical:true)
+            }
+        }
+        .frame(maxHeight:room).fixedSize(horizontal:false,vertical:true)
     }
     var agendaContent: some View {
         VStack(alignment:.leading,spacing:3) {
@@ -300,6 +355,8 @@ struct CalendarPanel: View {
         HStack(spacing:8) {
             if item.kind == .event {
                 Capsule().fill(item.apple?.color ?? Color.blue).frame(width:3,height:19).accessibilityHidden(true)
+            } else if let color = item.apple?.color {
+                Circle().fill(color).frame(width:6,height:6).accessibilityHidden(true)
             }
             if item.kind == .task {
                 Button {

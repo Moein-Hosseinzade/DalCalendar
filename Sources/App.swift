@@ -270,7 +270,10 @@ import CoreText
     func openEditor(_ item: AgendaItem) {
         popover.dismiss()
         editor?.close()
-        let window = fittedWindow(title:options.t("کار و رویداد","Task or event"),width:420)
+        let window = fittedWindow(title:options.t("کار و رویداد","Task or event"),width:500)
+        window.styleMask.insert(.fullSizeContentView)
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
         editor = window
         let view = ItemEditor(item:item,opt:options,agenda:agenda,onSize:sizeHandler(for:window)) { [weak self] in
             guard let self else { return }; self.editor?.close(); self.editor = nil
