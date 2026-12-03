@@ -24,7 +24,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 25
     env:
-      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+      RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
     steps:
       - name: Check out release source
         uses: actions/checkout@v6
@@ -37,8 +37,12 @@ jobs:
           set -euo pipefail
           version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Info.plist)
           build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Info.plist)
-          if [[ "${{ github.event_name }}" == "workflow_dispatch" && -z "$RELEASE_TAG" ]]; then
-            RELEASE_TAG="v$version"
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            if [[ -z "$RELEASE_TAG" ]]; then
+              RELEASE_TAG="v$version"
+            elif [[ "$RELEASE_TAG" != v* ]]; then
+              RELEASE_TAG="v$RELEASE_TAG"
+            fi
             echo "RELEASE_TAG=$RELEASE_TAG" >> "$GITHUB_ENV"
           fi
           if [[ ! "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ||
