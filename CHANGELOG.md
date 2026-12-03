@@ -2,6 +2,20 @@
 
 ---
 
+## 1.0.2 (build 49) — 2026-12-03
+
+### Added
+
+- Installed a standard `NSApp.mainMenu` Edit menu in `App.swift` so keyboard shortcuts (`⌘V` Paste, `⌘C` Copy, `⌘X` Cut, `⌘A` Select All, `⌘Z` Undo, `⇧⌘Z` Redo, and `⌘W` Close Window) work reliably in all text fields across the item editor, Date Converter, and Settings.
+
+### Modified
+
+- No modifications.
+
+### Removed
+
+- No removals.
+
 ## 1.0.1 (build 48) — 2026-12-03
 
 ### Added

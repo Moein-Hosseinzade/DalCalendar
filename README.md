@@ -8,7 +8,7 @@ See what’s on today, plan a recurring task, or convert a date without opening 
 
 *Product mockup based on the DalCalendar interface.*
 
-**Version 1.0.1 · build 48**
+**Version 1.0.2 · build 49**
 
 Requires **macOS 27 or later** on an **Apple silicon Mac**.
 
@@ -34,7 +34,7 @@ The disk image also includes [the installation note](Install.txt), which has a T
 - **Two calendars in one grid.** Make Persian (Solar Hijri) or Gregorian primary, and show or hide the matching date in the other calendar. Use the month arrows to browse and click the header to return to today.
 - **Agenda at a glance.** Select any day to see its items. A blue dot under a date means there’s an event. An amber dot means there’s an unchecked task. A day with both shows both dots. Complete the last unchecked task and the amber dot disappears.
 - **Today, tomorrow, and overdue.** When viewing today, glance at tomorrow’s agenda and click **Overdue** to expand older unchecked tasks. Click an item to edit it, or use the circle next to a task to check or uncheck it.
-- **Year progress.** The header date, progress bar, and countdown follow your primary calendar. Persian counts down to **Nowruz**, and Gregorian counts down to **January 1**. Choose from 20 colors under **Settings → Calendars → Countdown color**.
+- **Year progress.** The header date, frosted countdown card, and progress bar follow your primary calendar. Persian counts down to **Nowruz**, and Gregorian counts down to **January 1**. Choose from 20 colors under **Settings → Calendars → Countdown color**.
 - **Holidays and observances.** Show Iranian national, cultural, and religious names, and choose U.S. or Canadian holiday coverage or follow your Mac’s region. Bundled dates cover Iranian public holidays and selected observances for **1405**, selected U.S. and Canadian dates for **2026**, and **January 1, 2027**. Selected later lunar dates are labeled as estimates.
 
 ## Plan tasks and events
@@ -65,7 +65,7 @@ Right-click the menu-bar date and choose **Convert Date**. Enter a date as **yea
 
 ## Sync, back up, and export
 
-- **macOS Calendar & Reminders.** In **Settings → Data**, enable **macOS Calendar** and/or **macOS Reminders** to show events from any account configured in macOS *System Settings → Internet Accounts* (such as Google, iCloud, or Exchange) alongside your local agenda. Toggle individual calendars or reminder lists on or off, set a default destination for new items, or pick a specific account calendar per item in the editor. Read-only calendars stay read-only, and local repeating series stay on your Mac.
-- **Back up and restore.** Use **Back Up** to save your local agenda and supported preferences to JSON. **Restore** replaces your current local agenda and supported preferences with the backup. Your local agenda lives on your Mac, and macOS Calendar/Reminders data stays managed by macOS.
-- **Export.** Export tasks as **CSV** and events as **ICS** from **Settings → Data**.
-- **Updates and version.** **Settings → Updates** checks GitHub Releases at launch and daily. Use **Check Now** for a manual check, or turn off **Check for updates** to stop both. Download available updates from **GitHub Releases**. **About** shows the installed version and credits.
+- **macOS Calendar & Reminders.** In **Settings → Data**, enable **macOS Calendar** and/or **macOS Reminders** to show events from any account configured in macOS *System Settings → Internet Accounts* (such as Google, iCloud, or Exchange) alongside your local agenda. Toggle individual calendars or reminder lists on or off, set a default destination for new items, or pick a specific account calendar per item in the editor. Read-only calendars stay read-only, recurring macOS Calendar events prompt whether to apply edits or deletions to this occurrence or this and future occurrences, and local repeating series stay on your Mac. If an app update resets macOS privacy permissions, DalCalendar automatically re-requests access on launch and offers a one-click **Re-authorize** button in **Settings → Data**.
+- **Back up and restore.** Use **Back Up** to save your local (“On this Mac”) agenda and supported preferences to JSON. **Restore** replaces only your local agenda and preferences without touching macOS Calendar or Reminders.
+- **Export.** Export local (“On this Mac”) tasks as **CSV** and events as **ICS** from **Settings → Data**.
+- **Updates and version.** **Settings → Updates** checks GitHub Releases at launch and daily. When a newer release is available, DalCalendar displays an update popup (with a **View Release Notes** window and a **Don’t show again until the next update** option), a badge in the calendar header, and an amber dot next to **Update Available** in the menu-bar right-click menu. Use **Check** for a manual check, or turn off **Check for updates** to stop both. **About** shows the installed version and credits.
