@@ -2,6 +2,21 @@
 
 ---
 
+## 0.15.7 (build 46) — 2026-12-03
+
+### Added
+
+- No additions.
+
+### Modified
+
+- Stacked the menu-bar two-dot agenda indicator vertically (6pt amber dot on top, 6pt blue dot below with a 2pt gap, shifted 1pt upward) while keeping single-dot indicators at their existing centered position.
+- Updated `build.sh` to automatically archive older `DalCalendar-*` build packages into `build/old/`.
+
+### Removed
+
+- No removals.
+
 ## 0.15.6 (build 45) — 2026-12-03
 
 ### Added

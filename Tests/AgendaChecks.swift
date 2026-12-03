@@ -82,9 +82,9 @@ import Foundation
             precondition((style.image(for:mixedSummary,persian:true) == nil) == (style == .off))
         }
         let dots = MenuBarAgendaIndicator.doubleDot
-        precondition(dots.image(for:eventSummary,persian:false)?.size.width == 6)
+        precondition(dots.image(for:eventSummary,persian:false)?.size == NSSize(width:6,height:14))
         precondition(dots.image(for:taskSummary,persian:false) == nil)
-        precondition(dots.image(for:mixedSummary,persian:false)?.size.width == 6)
+        precondition(dots.image(for:mixedSummary,persian:false)?.size == NSSize(width:6,height:14))
 
         let indicatorAgenda = Agenda(file:nil)
         var recurring = AgendaItem(title:"Daily task",date:day.adding(-1))
@@ -92,18 +92,18 @@ import Foundation
         indicatorAgenda.put(recurring)
         indicatorAgenda.put(event)
         var taskToday = indicatorAgenda.instances(day,CivilDay.utc).first { $0.kind == .task }!
-        precondition(dots.image(for:AgendaIndicatorSummary(indicatorAgenda.instances(day,CivilDay.utc)),persian:false)?.size.width == 15)
+        precondition(dots.image(for:AgendaIndicatorSummary(indicatorAgenda.instances(day,CivilDay.utc)),persian:false)?.size == NSSize(width:6,height:16))
         indicatorAgenda.toggleDone(taskToday)
         let checked = AgendaIndicatorSummary(indicatorAgenda.instances(day,CivilDay.utc))
         precondition(checked.tasks == 1 && dots.taskCount(for:checked) == 0)
-        precondition(dots.image(for:checked,persian:false)?.size.width == 6)
+        precondition(dots.image(for:checked,persian:false)?.size == NSSize(width:6,height:14))
         taskToday = indicatorAgenda.instances(day,CivilDay.utc).first { $0.kind == .task }!
         indicatorAgenda.toggleDone(taskToday)
         let unchecked = AgendaIndicatorSummary(indicatorAgenda.instances(day,CivilDay.utc))
         precondition(dots.taskCount(for:unchecked) == 1)
-        precondition(dots.image(for:unchecked,persian:false)?.size.width == 15)
+        precondition(dots.image(for:unchecked,persian:false)?.size == NSSize(width:6,height:16))
         precondition(dots.statusImage(for:emptySummary,persian:false) == nil)
-        precondition(dots.statusImage(for:unchecked,persian:false)?.size.width == 19)
+        precondition(dots.statusImage(for:unchecked,persian:false)?.size == NSSize(width:10,height:16))
         let bell = MenuBarAgendaIndicator.bell
         precondition(bell.statusImage(for:eventSummary,persian:false)?.isTemplate ==
                      bell.image(for:eventSummary,persian:false)?.isTemplate)

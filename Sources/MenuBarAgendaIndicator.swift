@@ -102,10 +102,20 @@ enum MenuBarAgendaIndicator: String, CaseIterable, Codable {
     }
 
     private static func dots(_ colors: [NSColor]) -> NSImage {
-        NSImage(size:NSSize(width:CGFloat(colors.count*9-3),height:14),flipped:false) { _ in
-            for (index,color) in colors.enumerated() {
+        if colors.count == 2 {
+            // Stack vertically (amber on top, blue below), shifted 1pt upward without clipping.
+            return NSImage(size:NSSize(width:6,height:16),flipped:false) { _ in
+                colors[0].setFill()
+                NSBezierPath(ovalIn:NSRect(x:0,y:2,width:6,height:6)).fill()
+                colors[1].setFill()
+                NSBezierPath(ovalIn:NSRect(x:0,y:10,width:6,height:6)).fill()
+                return true
+            }
+        }
+        return NSImage(size:NSSize(width:6,height:14),flipped:false) { _ in
+            for color in colors {
                 color.setFill()
-                NSBezierPath(ovalIn:NSRect(x:CGFloat(index*9),y:4,width:6,height:6)).fill()
+                NSBezierPath(ovalIn:NSRect(x:0,y:4,width:6,height:6)).fill()
             }
             return true
         }

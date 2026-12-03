@@ -27,3 +27,10 @@ ln -s /Applications "$dmg_stage/Applications"
 cp Install.txt "$dmg_stage/install.txt"
 hdiutil create -volname "DalCalendar" -srcfolder "$dmg_stage" -ov -format UDZO "$dmg_path" >/dev/null
 (cd build && shasum -a 256 "$dmg_name" > "${dmg_name}.sha256")
+mkdir -p build/old
+for artifact in build/DalCalendar-*.(dmg|dmg.sha256|zip|sha256)(N); do
+    base=${artifact:t}
+    if [[ "$base" != "$dmg_name" && "$base" != "${dmg_name}.sha256" ]]; then
+        mv "$artifact" build/old/
+    fi
+done
