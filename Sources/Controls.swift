@@ -589,7 +589,7 @@ struct ItemEditor: View {
             }
             HStack(spacing:6) {
                 DatePickerButton(kind:opt.primary,selection:startDay,
-                                 label:item.kind == .task ? startDay.label(opt.primary) : startDay.shortLabel(opt.primary),
+                                 label:startDay.label(opt.primary),
                                  pillBackground:pillBg,isPresented:$dateOpen) { day in
                     let calendar = CivilDay.calendar(.gregorian,opt.zone)
                     let time = calendar.dateComponents([.hour,.minute],from:picked)

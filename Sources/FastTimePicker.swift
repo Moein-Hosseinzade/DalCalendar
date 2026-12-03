@@ -14,9 +14,7 @@ struct FastTimePicker: View {
     private var minute: Int { minutes % 60 }
     private var displayHour: Int { hour % 12 == 0 ? 12 : hour % 12 }
     private var compactLabel: String {
-        let hm = number(displayHour) + ":" + number(minute,padded:true)
-        let suffix = hour < 12 ? opt.t("ق.ظ","AM") : opt.t("ب.ظ","PM")
-        return "\(hm) \(suffix)"
+        number(hour,padded:true) + ":" + number(minute,padded:true)
     }
 
     var body: some View {

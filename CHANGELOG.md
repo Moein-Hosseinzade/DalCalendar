@@ -2,6 +2,21 @@
 
 ---
 
+## 1.2.1 (build 53) — 2026-12-03
+
+### Added
+
+- No additions.
+
+### Modified
+
+- Displayed the full date including year on the selected date pill in `ItemEditor` (`Controls.swift`).
+- Formatted the compact time pill in `FastTimePicker.swift` in 24-hour format without AM/PM while keeping the 12-hour (`AM`/`PM`) grid inside the time picker popover.
+
+### Removed
+
+- No removals.
+
 ## 1.2.0 (build 52) — 2026-12-03
 
 ### Added
