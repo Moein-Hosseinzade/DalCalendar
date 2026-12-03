@@ -476,7 +476,7 @@ final class AppleCalendarSync: ObservableObject {
         scheduleRefresh(delay:.milliseconds(50))
     }
 
-    func start(_ store: Agenda) {
+    func start(_ store: Agenda, autoReauthorize: Bool = true) {
         agenda = store
         store.onExternalToggleDone = { [weak self] item in
             self?.toggleDone(item)
@@ -498,7 +498,19 @@ final class AppleCalendarSync: ObservableObject {
                 Task { @MainActor in await self?.refresh() }
             }
         }
-        Task { await refresh() }
+        Task {
+            if autoReauthorize { await reauthorizeIfNeeded() }
+            await refresh()
+        }
+    }
+
+    func reauthorizeIfNeeded() async {
+        if calendarsEnabled && backend.access(for:.event) == .notDetermined {
+            await setCalendarsEnabled(true)
+        }
+        if remindersEnabled && backend.access(for:.task) == .notDetermined {
+            await setRemindersEnabled(true)
+        }
     }
 
     func showMonth(_ day: CivilDay) {

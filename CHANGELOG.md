@@ -2,6 +2,20 @@
 
 ---
 
+## 1.0.1 (build 48) — 2026-12-03
+
+### Added
+
+- Automatically re-requests macOS Calendar and Reminders permissions on launch (`reauthorizeIfNeeded()`) when previously enabled services were reset to `.notDetermined` after an app upgrade, automatically hiding the one-click **Re-authorize** button once permission is granted.
+
+### Modified
+
+- Extended `Tests/AppleSyncChecks.swift` to verify automatic launch re-authorization clears `needsReauthorization` once permission is granted.
+
+### Removed
+
+- No removals.
+
 ## 1.0.0 (build 47) — 2026-12-03
 
 ### Added
