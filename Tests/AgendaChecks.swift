@@ -173,6 +173,13 @@ import Foundation
         let releaseInfo = GitHubUpdateStatus.releaseInfo(data:releasePayload,statusCode:200)
         precondition(releaseInfo?.version == "0.16.0" && releaseInfo?.notes.contains("Changes since v0.15.5:") == true)
         precondition(releaseInfo?.url.absoluteString == "https://github.com/mrkheradmand/DalCalendar/releases/tag/v0.16.0")
+        precondition(FastTimeInput.hourRows(afternoon:false) == [[0,1,2,3,4,5],[6,7,8,9,10,11]])
+        precondition(FastTimeInput.hourRows(afternoon:true) == [[12,13,14,15,16,17],[18,19,20,21,22,23]])
+        precondition(FastTimeInput.parseHour("00") == 0 && FastTimeInput.parseHour("23") == 23)
+        precondition(FastTimeInput.parseHour("۲۳") == 23 && FastTimeInput.parseHour("۰۹") == 9)
+        precondition(FastTimeInput.parseHour("29") == 23 && FastTimeInput.parseHour("") == nil)
+        precondition(FastTimeInput.parseMinute("00") == 0 && FastTimeInput.parseMinute("۵۹") == 59)
+        precondition(FastTimeInput.parseMinute("75") == 59 && FastTimeInput.parseMinute("abc") == nil)
         print("GitHub update status and version comparison checks passed.")
         print("Local agenda, migration, backup, menu-bar indicators, ICS, and holiday checks passed.")
     }

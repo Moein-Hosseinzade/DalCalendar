@@ -2,6 +2,25 @@
 
 ---
 
+## 1.4.0 (build 55) — 2026-12-04
+
+### Added
+
+- **Inline Time Typing & Blue Picker Chevron (`FastTimePicker.swift`)**:
+  - Made the compact time pill's hour and minute segments individually clickable on both the **Task** and **Event** tabs so users can type exact 24-hour times (`00:00`–`23:59`) with ASCII or Persian/Arabic digits, `:` jump-to-minute, auto-advance after 2 hour digits, and Up/Down arrow stepping.
+  - Added a blue chevron button (`chevron.down` / `chevron.up`) inside the time pill to open and close the time picker popover.
+- Added unit tests in `Tests/AgendaChecks.swift` for `FastTimeInput` hour grids (`0–11` AM / `12–23` PM) and digit parsing/clamping.
+
+### Modified
+
+- Updated the `FastTimePicker` hour grid to show `0–11` under **AM** (`ق.ظ`) and `12–23` under **PM** (`ب.ظ`) so all 24 hours are in chronological order and match the 24-hour time pill.
+- Moved the Event tab **All day** toggle into the Date & Time card header row (`Controls.swift`) and expanded `DatePickerButton` (`DayPicker.swift`) to fill the available width so the full date including year is always visible without truncation.
+- Aligned the calendar popup header menu (`Popover.swift`) with the menu bar right-click menu (`App.swift`) using the same items, labels, separators, shortcuts, and order: **New Task or Event**, **Convert Date**, **Settings** (`⌘,`), **Check for Updates** / **Update Available** (with amber indicator dot), **About**, and **Quit** (`⌘Q`).
+
+### Removed
+
+- No removals.
+
 ## 1.3.0 (build 54) — 2026-12-04
 
 ### Added

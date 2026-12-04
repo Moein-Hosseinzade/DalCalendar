@@ -29,6 +29,7 @@ struct DatePickerButton: View {
     let label: String
     var earliest: CivilDay? = nil
     var pillBackground: Color? = nil
+    var fillWidth: Bool = false
     @Binding var isPresented: Bool
     let choose: (CivilDay) -> Void
 
@@ -39,7 +40,9 @@ struct DatePickerButton: View {
                     Text(label)
                         .font(vaz(12,bold:true))
                         .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                         .foregroundStyle(isPresented ? Color.accentColor : Color.primary)
+                        .frame(maxWidth:fillWidth ? .infinity : nil)
                         .padding(.horizontal,10).padding(.vertical,6)
                         .background(pillBackground,in:RoundedRectangle(cornerRadius:8))
                         .contentShape(Rectangle())

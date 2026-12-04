@@ -585,12 +585,16 @@ struct ItemEditor: View {
                     Text(opt.t("تمام‌روز","All day"))
                         .font(vaz(11))
                         .foregroundStyle(.secondary)
+                    Toggle(opt.t("تمام‌روز","All day"),isOn:Binding(get:{ !timed },set:{ timed = !$0 }))
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
                 }
             }
-            HStack(spacing:6) {
+            HStack(spacing:8) {
                 DatePickerButton(kind:opt.primary,selection:startDay,
                                  label:startDay.label(opt.primary),
-                                 pillBackground:pillBg,isPresented:$dateOpen) { day in
+                                 pillBackground:pillBg,fillWidth:true,isPresented:$dateOpen) { day in
                     let calendar = CivilDay.calendar(.gregorian,opt.zone)
                     let time = calendar.dateComponents([.hour,.minute],from:picked)
                     if let instant = calendar.date(from:DateComponents(year:day.year,month:day.month,day:day.day,hour:time.hour,minute:time.minute)) { picked = instant }
@@ -598,15 +602,9 @@ struct ItemEditor: View {
                 if item.kind == .event {
                     FastTimePicker(title:opt.t("ساعت","Time"),opt:opt,minutes:eventTime,
                                    expanded:timeExpansion(.event),showTitle:false,compactPill:pillBg)
+                        .fixedSize(horizontal:true,vertical:false)
                         .disabled(!timed)
                         .opacity(timed ? 1 : 0.38)
-                }
-                Spacer(minLength:2)
-                if item.kind == .event {
-                    Toggle(opt.t("تمام‌روز","All day"),isOn:Binding(get:{ !timed },set:{ timed = !$0 }))
-                        .labelsHidden()
-                        .toggleStyle(.switch)
-                        .controlSize(.small)
                 }
             }
         }

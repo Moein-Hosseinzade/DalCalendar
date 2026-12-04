@@ -113,6 +113,15 @@ struct CalendarPanel: View {
               case .available(let version) = services.updateStatus else { return nil }
         return version
     }
+    private static func menuAmberDot() -> NSImage {
+        let image = NSImage(size:NSSize(width:10,height:10),flipped:false) { _ in
+            NSColor(srgbRed:1,green:0.68,blue:0.14,alpha:1).setFill()
+            NSBezierPath(ovalIn:NSRect(x:1,y:1,width:8,height:8)).fill()
+            return true
+        }
+        image.isTemplate = false
+        return image
+    }
     var header: some View {
         let date = today.todayLabel(primary,locale:Locale(identifier:opt.fa ? "fa_IR" : "en_US"))
         return ZStack {
@@ -145,12 +154,28 @@ struct CalendarPanel: View {
                 }
                 Spacer()
                 Menu {
-                    Button(opt.t("تبدیل تاریخ","Convert Date…")) { convert(selected) }
+                    Button(opt.t("کار یا رویداد جدید","New Task or Event")) { edit(AgendaItem(date:selected)) }
+                    Button(opt.t("تبدیل تاریخ","Convert Date")) { convert(selected) }
                     Divider()
-                    Button(opt.t("درباره","About"),action:about)
                     Button(opt.t("تنظیمات","Settings"),action:prefs).keyboardShortcut(",")
+                    Button {
+                        updates()
+                        services.check(manual:true)
+                    } label:{
+                        if availableUpdate != nil {
+                            Label {
+                                Text(opt.t("نسخهٔ جدید موجود است","Update Available"))
+                            } icon:{
+                                Image(nsImage:Self.menuAmberDot())
+                            }
+                        } else {
+                            Text(opt.t("بررسی به‌روزرسانی","Check for Updates"))
+                        }
+                    }
+                    .disabled(!services.updatesEnabled || opt.checkpoint)
+                    Button(opt.t("درباره","About"),action:about)
                     Divider()
-                    Button(opt.t("خروج","Quit DalCalendar")) { NSApp.terminate(nil) }.keyboardShortcut("q")
+                    Button(opt.t("خروج","Quit")) { NSApp.terminate(nil) }.keyboardShortcut("q")
                 } label:{
                     Image(systemName:"slider.horizontal.3")
                         .font(.system(size:13,weight:.semibold))
