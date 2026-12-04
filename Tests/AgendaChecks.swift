@@ -20,6 +20,10 @@ import Foundation
         options.darkCountdownCard = true
         options.darkMonthGrid = true
         options.keepPopupOpen = false
+        options.timeZoneID = "America/New_York"
+        precondition(options.zone.identifier == "America/New_York")
+        precondition(Set(StandardTimeZone.all.map(\.id)).count == StandardTimeZone.all.count)
+        precondition(StandardTimeZone.all.allSatisfy { TimeZone(identifier:$0.id) != nil })
         let json = try JSONEncoder().encode(LocalBackup(items:read.items,options:options))
         let backup = try JSONDecoder().decode(LocalBackup.self,from:json)
         try backup.validate()
@@ -35,12 +39,16 @@ import Foundation
         precondition(backup.darkMonthGrid == true)
         precondition(Options(checkpoint:true).keepPopupOpen == true)
         precondition(backup.keepPopupOpen == false)
+        precondition(Options(checkpoint:true).timeZoneID == StandardTimeZone.systemID)
+        precondition(backup.timeZoneID == "America/New_York" && backup.tehran == false)
         var legacyJSON = try JSONSerialization.jsonObject(with:json) as! [String:Any]
         legacyJSON.removeValue(forKey:"menuBarDateFormat")
         legacyJSON.removeValue(forKey:"countdownColor")
         legacyJSON.removeValue(forKey:"darkCountdownCard")
         legacyJSON.removeValue(forKey:"darkMonthGrid")
         legacyJSON.removeValue(forKey:"keepPopupOpen")
+        legacyJSON.removeValue(forKey:"timeZoneID")
+        legacyJSON["tehran"] = true
         let legacy = try JSONDecoder().decode(LocalBackup.self,from:JSONSerialization.data(withJSONObject:legacyJSON))
         try legacy.validate()
         precondition(legacy.menuBarDateFormat == nil)
@@ -48,6 +56,16 @@ import Foundation
         precondition(legacy.darkCountdownCard == nil)
         precondition(legacy.darkMonthGrid == nil)
         precondition(legacy.keepPopupOpen == nil)
+        precondition(legacy.timeZoneID == nil)
+        let migratedOptions = Options(checkpoint:true)
+        legacy.apply(to:migratedOptions)
+        precondition(migratedOptions.timeZoneID == "Asia/Tehran" && migratedOptions.zone.identifier == "Asia/Tehran")
+        var invalidZoneJSON = legacyJSON
+        invalidZoneJSON["timeZoneID"] = "Mars/Olympus_Mons"
+        let invalidZoneBackup = try JSONDecoder().decode(LocalBackup.self,from:JSONSerialization.data(withJSONObject:invalidZoneJSON))
+        var rejectedInvalidZone = false
+        do { try invalidZoneBackup.validate() } catch { rejectedInvalidZone = true }
+        precondition(rejectedInvalidZone)
         let migratedURL = dir.appendingPathComponent("DalCalendar/agenda.json")
         let legacyData = try Data(contentsOf:url)
         let migrated = Agenda(file:migratedURL,migratingFrom:url)

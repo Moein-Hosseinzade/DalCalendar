@@ -111,6 +111,66 @@ struct AgendaItem: Identifiable, Codable, Equatable {
     }
 }
 
+struct StandardTimeZone: Identifiable, Hashable {
+    let id: String
+    let fa: String
+    let en: String
+
+    static let systemID = "system"
+
+    static let all: [StandardTimeZone] = [
+        .init(id: "Asia/Tehran", fa: "تهران", en: "Tehran"),
+        .init(id: "UTC", fa: "ساعت جهانی (UTC)", en: "UTC"),
+        .init(id: "Pacific/Honolulu", fa: "هاوایی — هونولولو", en: "Hawaii — Honolulu"),
+        .init(id: "America/Anchorage", fa: "آلاسکا — انکوریج", en: "Alaska — Anchorage"),
+        .init(id: "America/Los_Angeles", fa: "اقیانوس آرام — لس‌آنجلس / ونکوور", en: "Pacific — Los Angeles / Vancouver"),
+        .init(id: "America/Denver", fa: "کوهستانی — دنور / کلگری", en: "Mountain — Denver / Calgary"),
+        .init(id: "America/Chicago", fa: "مرکزی — شیکاگو / وینیپگ", en: "Central — Chicago / Winnipeg"),
+        .init(id: "America/New_York", fa: "شرقی — نیویورک / تورنتو", en: "Eastern — New York / Toronto"),
+        .init(id: "America/Halifax", fa: "آتلانتیک — هلیفکس", en: "Atlantic — Halifax"),
+        .init(id: "America/St_Johns", fa: "نیوفاندلند — سنت جانز", en: "Newfoundland — St. John’s"),
+        .init(id: "America/Sao_Paulo", fa: "سائوپائولو", en: "São Paulo"),
+        .init(id: "Europe/London", fa: "لندن", en: "London"),
+        .init(id: "Europe/Paris", fa: "اروپای مرکزی — پاریس / برلین", en: "Central Europe — Paris / Berlin"),
+        .init(id: "Europe/Athens", fa: "اروپای شرقی — آتن / هلسینکی", en: "Eastern Europe — Athens / Helsinki"),
+        .init(id: "Europe/Istanbul", fa: "استانبول", en: "Istanbul"),
+        .init(id: "Europe/Moscow", fa: "مسکو", en: "Moscow"),
+        .init(id: "Asia/Dubai", fa: "دبی", en: "Dubai"),
+        .init(id: "Asia/Kabul", fa: "کابل", en: "Kabul"),
+        .init(id: "Asia/Karachi", fa: "کراچی", en: "Karachi"),
+        .init(id: "Asia/Kolkata", fa: "هند — کلکته", en: "India — Kolkata"),
+        .init(id: "Asia/Bangkok", fa: "بانکوک", en: "Bangkok"),
+        .init(id: "Asia/Singapore", fa: "سنگاپور", en: "Singapore"),
+        .init(id: "Asia/Shanghai", fa: "پکن / شانگهای", en: "Beijing / Shanghai"),
+        .init(id: "Asia/Tokyo", fa: "توکیو", en: "Tokyo"),
+        .init(id: "Asia/Seoul", fa: "سئول", en: "Seoul"),
+        .init(id: "Australia/Sydney", fa: "سیدنی", en: "Sydney"),
+        .init(id: "Pacific/Auckland", fa: "اوکلند", en: "Auckland")
+    ]
+
+    static func isValid(_ id: String) -> Bool {
+        id == systemID || TimeZone(identifier: id) != nil
+    }
+
+    static func offsetLabel(for zone: TimeZone, at date: Date = Date()) -> String {
+        let seconds = zone.secondsFromGMT(for: date)
+        if seconds == 0 { return "UTC+0" }
+        let sign = seconds >= 0 ? "+" : "−"
+        let absSeconds = abs(seconds)
+        let hours = absSeconds / 3600
+        let minutes = (absSeconds % 3600) / 60
+        return minutes == 0
+            ? "UTC\(sign)\(hours)"
+            : String(format: "UTC%@%d:%02d", sign, hours, minutes)
+    }
+
+    func label(persian: Bool, at date: Date = Date()) -> String {
+        let name = persian ? fa : en
+        guard id != "UTC", let zone = TimeZone(identifier: id) else { return name }
+        return "\(name) (\(Self.offsetLabel(for: zone, at: date)))"
+    }
+}
+
 @MainActor final class Options: ObservableObject {
     private let defaults: UserDefaults
     @Published var language: String { didSet { save(language,"language") } }
@@ -123,7 +183,12 @@ struct AgendaItem: Identifiable, Codable, Equatable {
     @Published var darkMonthGrid: Bool { didSet { save(darkMonthGrid,"darkMonthGrid") } }
     @Published var keepPopupOpen: Bool { didSet { save(keepPopupOpen,"keepPopupOpen") } }
     @Published var secondary: Bool { didSet { save(secondary,"secondary") } }
-    @Published var tehran: Bool { didSet { save(tehran,"tehran") } }
+    @Published var timeZoneID: String {
+        didSet {
+            save(timeZoneID,"timeZoneID")
+            save(timeZoneID == "Asia/Tehran","tehran")
+        }
+    }
     @Published var names: Bool { didSet { save(names,"names") } }
     @Published var religious: Bool { didSet { save(religious,"religious") } }
     @Published var cultural: Bool { didSet { save(cultural,"cultural") } }
@@ -154,18 +219,29 @@ struct AgendaItem: Identifiable, Codable, Equatable {
         darkMonthGrid = !checkpoint && d.bool(forKey:"darkMonthGrid")
         keepPopupOpen = checkpoint || (d.object(forKey:"keepPopupOpen") as? Bool ?? true)
         secondary = checkpoint || (d.object(forKey:"secondary") as? Bool ?? true)
-        tehran = d.bool(forKey:"tehran")
+        if checkpoint {
+            timeZoneID = StandardTimeZone.systemID
+        } else if let saved = d.string(forKey:"timeZoneID"), StandardTimeZone.isValid(saved) {
+            timeZoneID = saved
+        } else {
+            timeZoneID = d.bool(forKey:"tehran") ? "Asia/Tehran" : StandardTimeZone.systemID
+        }
         names = d.object(forKey:"names") as? Bool ?? true
         religious = d.object(forKey:"religious") as? Bool ?? true
         cultural = d.object(forKey:"cultural") as? Bool ?? true
     }
     func save(_ value: Any, _ key: String) { if !checkpoint { defaults.set(value,forKey:key) } }
     func applyAppearance() {
-        NSApp.appearance = appearance == "system" ? nil : NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua)
+        NSApp?.appearance = appearance == "system" ? nil : NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua)
     }
     var fa: Bool { language == "fa" || (language == "system" && (Locale.preferredLanguages.first ?? "").hasPrefix("fa")) }
     func t(_ faText: String, _ en: String) -> String { fa ? faText : en }
-    var zone: TimeZone { tehran ? TimeZone(identifier:"Asia/Tehran")! : .autoupdatingCurrent }
+    var zone: TimeZone {
+        guard timeZoneID != StandardTimeZone.systemID, let tz = TimeZone(identifier:timeZoneID) else {
+            return .autoupdatingCurrent
+        }
+        return tz
+    }
     var today: CivilDay { checkpoint ? CivilDay(2026,11,30) : CivilDay(Date(),zone:zone) }
     var primary: Calendar.Identifier { persianPrimary ? .persian : .gregorian }
     var menuBarDate: String { menuBarDateFormat.display(today,primary:primary) }
@@ -180,6 +256,7 @@ struct LocalBackup: Codable {
     let darkCountdownCard: Bool?
     let darkMonthGrid: Bool?
     let keepPopupOpen: Bool?
+    let timeZoneID: String?
     let version: Int
     let items: [AgendaItem]
     let language, appearance: String
@@ -195,13 +272,15 @@ struct LocalBackup: Codable {
         darkCountdownCard = o.darkCountdownCard
         darkMonthGrid = o.darkMonthGrid
         keepPopupOpen = o.keepPopupOpen
-        persianPrimary = o.persianPrimary; secondary = o.secondary; tehran = o.tehran
+        timeZoneID = o.timeZoneID
+        persianPrimary = o.persianPrimary; secondary = o.secondary; tehran = o.timeZoneID == "Asia/Tehran"
         names = o.names; religious = o.religious; cultural = o.cultural
         followRegion = o.followRegion; us = o.us; ca = o.ca
     }
     func validate() throws {
         guard version == 1, Set(items.map(\.id)).count == items.count,
-              ["system","fa","en"].contains(language), ["system","dark","light"].contains(appearance)
+              ["system","fa","en"].contains(language), ["system","dark","light"].contains(appearance),
+              timeZoneID.map(StandardTimeZone.isValid) ?? true
         else { throw CocoaError(.fileReadCorruptFile) }
         for item in items {
             let d = item.date
@@ -222,7 +301,9 @@ struct LocalBackup: Codable {
         if let darkCountdownCard { o.darkCountdownCard = darkCountdownCard }
         if let darkMonthGrid { o.darkMonthGrid = darkMonthGrid }
         if let keepPopupOpen { o.keepPopupOpen = keepPopupOpen }
-        o.secondary = secondary; o.tehran = tehran; o.names = names; o.religious = religious
+        o.secondary = secondary
+        o.timeZoneID = timeZoneID ?? (tehran ? "Asia/Tehran" : StandardTimeZone.systemID)
+        o.names = names; o.religious = religious
         o.cultural = cultural; o.followRegion = followRegion; o.us = us; o.ca = ca
     }
 }

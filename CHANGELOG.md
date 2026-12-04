@@ -2,6 +2,24 @@
 
 ---
 
+## 1.3.0 (build 54) — 2026-12-04
+
+### Added
+
+- **Standard Time Zones Picker (`Agenda.swift`, `Controls.swift`)**:
+  - Replaced the binary `Follow Mac` / `Tehran` time zone toggle with a curated list of 27 standard IANA time zones (`StandardTimeZone`) covering Iran, UTC, North America (US & Canada), Europe, Middle East/Asia, Oceania, and South America, with localized Persian/English names and live DST-aware UTC offsets.
+  - Persisted `timeZoneID` in `Options` and `LocalBackup` with automatic migration from legacy `tehran` preferences/backups and fallback support for custom IANA time zone identifiers.
+- Added unit tests in `Tests/AgendaChecks.swift` verifying preset time zone validity, `Options.zone` resolution, backup round-tripping, legacy `tehran` migration, and invalid time zone rejection.
+
+### Modified
+
+- Updated `Popover.swift` and `App.swift` observers to react to `timeZoneID` changes so the menu bar date, Today highlight, countdown, agenda grouping, event times, and reminders refresh immediately when switching time zones.
+- Updated `Options.applyAppearance()` (`Agenda.swift`) to use optional chaining (`NSApp?.appearance`) so backup restoration works safely in headless tests.
+
+### Removed
+
+- No removals.
+
 ## 1.2.1 (build 53) — 2026-12-03
 
 ### Added

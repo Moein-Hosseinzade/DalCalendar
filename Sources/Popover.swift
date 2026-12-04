@@ -99,7 +99,7 @@ struct CalendarPanel: View {
             agendaAtBottom = false
             if !opt.checkpoint { AppleCalendarSync.shared.showMonth(day) }
         }
-        .onChange(of:opt.tehran) { _,_ in refreshToday() }
+        .onChange(of:opt.timeZoneID) { _,_ in refreshToday() }
         .alert(opt.t("ذخیرهٔ اطلاعات","Agenda storage"),isPresented:Binding(get:{agenda.problem != nil},set:{ if !$0 { agenda.problem = nil } })) {
             Button(opt.t("باشه","OK")) { agenda.problem = nil }
         } message:{ Text(agenda.problem ?? "") }

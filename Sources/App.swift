@@ -65,7 +65,7 @@ import CoreText
             self.reminders.refresh(self.agenda,options:self.options)
         }
         refreshStatus()
-        statusPreferences = options.$menuBarDateFormat.combineLatest(options.$persianPrimary,options.$tehran,options.$menuBarAgendaIndicator)
+        statusPreferences = options.$menuBarDateFormat.combineLatest(options.$persianPrimary,options.$timeZoneID,options.$menuBarAgendaIndicator)
             .combineLatest(options.$language)
             .dropFirst()
             .sink { [weak self] _ in

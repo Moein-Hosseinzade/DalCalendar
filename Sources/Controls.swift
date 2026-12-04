@@ -1040,9 +1040,21 @@ struct Preferences: View {
                     Text(opt.t("شمسی","Persian")).tag(true); Text(opt.t("میلادی","Gregorian")).tag(false)
                 }
                 Toggle(opt.t("نمایش تقویم دوم","Show secondary calendar"),isOn:$opt.secondary)
-                settingsPicker(opt.t("منطقهٔ زمانی","Time zone"),selection:$opt.tehran) {
-                    Text(opt.t("منطقهٔ زمانی مک","Follow Mac")).tag(false); Text(opt.t("تهران","Tehran")).tag(true)
+                settingsPicker(opt.t("منطقهٔ زمانی","Time zone"),selection:$opt.timeZoneID) {
+                    Text(opt.t("منطقهٔ زمانی مک","Follow Mac")).tag(StandardTimeZone.systemID)
+                    Divider()
+                    ForEach(StandardTimeZone.all) { entry in
+                        Text(entry.label(persian:opt.fa)).tag(entry.id)
+                    }
+                    if opt.timeZoneID != StandardTimeZone.systemID,
+                       !StandardTimeZone.all.contains(where:{ $0.id == opt.timeZoneID }),
+                       let custom = TimeZone(identifier:opt.timeZoneID) {
+                        Divider()
+                        Text("\(opt.timeZoneID) (\(StandardTimeZone.offsetLabel(for:custom)))").tag(opt.timeZoneID)
+                    }
                 }
+                .help(opt.t("تعیین می‌کند «امروز»، نوار منو، شمارش معکوس و ساعت رویدادها بر اساس کدام منطقهٔ زمانی نمایش داده شوند.",
+                            "Controls which time zone is used for Today, the menu bar date, countdown, event times, and reminders."))
                 let countdownTitle = opt.t("رنگ شمارش معکوس","Countdown color")
                 LabeledContent(countdownTitle) {
                     CountdownColorPicker(title:countdownTitle,persian:opt.fa,selection:$opt.countdownColor)
