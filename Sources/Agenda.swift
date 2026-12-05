@@ -195,6 +195,15 @@ struct StandardTimeZone: Identifiable, Hashable {
     @Published var followRegion: Bool { didSet { save(followRegion,"followRegion") } }
     @Published var us: Bool { didSet { save(us,"us") } }
     @Published var ca: Bool { didSet { save(ca,"ca") } }
+    @Published var weatherEnabled: Bool { didSet { save(weatherEnabled,"weatherEnabled") } }
+    @Published var weatherCity: WeatherCity {
+        didSet {
+            if let data = try? JSONEncoder().encode(weatherCity) { save(data,"weatherCity") }
+        }
+    }
+    @Published var weatherProvider: WeatherProvider { didSet { save(weatherProvider.rawValue,"weatherProvider") } }
+    @Published var weatherUnit: TemperatureUnit { didSet { save(weatherUnit.rawValue,"weatherUnit") } }
+    @Published var weatherRefreshMinutes: WeatherRefreshInterval { didSet { save(weatherRefreshMinutes.rawValue,"weatherRefreshMinutes") } }
     var regions: Set<String> {
         var result = Set<String>()
         if followRegion, let region = Locale.autoupdatingCurrent.region?.identifier { result.insert(region) }
@@ -229,6 +238,18 @@ struct StandardTimeZone: Identifiable, Hashable {
         names = d.object(forKey:"names") as? Bool ?? true
         religious = d.object(forKey:"religious") as? Bool ?? true
         cultural = d.object(forKey:"cultural") as? Bool ?? true
+        weatherEnabled = !checkpoint && d.bool(forKey:"weatherEnabled")
+        if let cityData = d.data(forKey:"weatherCity"),
+           let savedCity = try? JSONDecoder().decode(WeatherCity.self,from:cityData),
+           savedCity.isValidCoordinate {
+            weatherCity = savedCity
+        } else {
+            weatherCity = .tehran
+        }
+        weatherProvider = d.string(forKey:"weatherProvider").flatMap(WeatherProvider.init(rawValue:)) ?? .openMeteo
+        weatherUnit = d.string(forKey:"weatherUnit").flatMap(TemperatureUnit.init(rawValue:)) ?? .systemDefault
+        let savedRefresh = d.integer(forKey:"weatherRefreshMinutes")
+        weatherRefreshMinutes = WeatherRefreshInterval(rawValue:savedRefresh) ?? .thirtyMinutes
     }
     func save(_ value: Any, _ key: String) { if !checkpoint { defaults.set(value,forKey:key) } }
     func applyAppearance() {
@@ -257,6 +278,11 @@ struct LocalBackup: Codable {
     let darkMonthGrid: Bool?
     let keepPopupOpen: Bool?
     let timeZoneID: String?
+    let weatherEnabled: Bool?
+    let weatherCity: WeatherCity?
+    let weatherProvider: WeatherProvider?
+    let weatherUnit: TemperatureUnit?
+    let weatherRefreshMinutes: WeatherRefreshInterval?
     let version: Int
     let items: [AgendaItem]
     let language, appearance: String
@@ -273,6 +299,11 @@ struct LocalBackup: Codable {
         darkMonthGrid = o.darkMonthGrid
         keepPopupOpen = o.keepPopupOpen
         timeZoneID = o.timeZoneID
+        weatherEnabled = o.weatherEnabled
+        weatherCity = o.weatherCity
+        weatherProvider = o.weatherProvider
+        weatherUnit = o.weatherUnit
+        weatherRefreshMinutes = o.weatherRefreshMinutes
         persianPrimary = o.persianPrimary; secondary = o.secondary; tehran = o.timeZoneID == "Asia/Tehran"
         names = o.names; religious = o.religious; cultural = o.cultural
         followRegion = o.followRegion; us = o.us; ca = o.ca
@@ -280,7 +311,8 @@ struct LocalBackup: Codable {
     func validate() throws {
         guard version == 1, Set(items.map(\.id)).count == items.count,
               ["system","fa","en"].contains(language), ["system","dark","light"].contains(appearance),
-              timeZoneID.map(StandardTimeZone.isValid) ?? true
+              timeZoneID.map(StandardTimeZone.isValid) ?? true,
+              weatherCity?.isValidCoordinate ?? true
         else { throw CocoaError(.fileReadCorruptFile) }
         for item in items {
             let d = item.date
@@ -301,6 +333,11 @@ struct LocalBackup: Codable {
         if let darkCountdownCard { o.darkCountdownCard = darkCountdownCard }
         if let darkMonthGrid { o.darkMonthGrid = darkMonthGrid }
         if let keepPopupOpen { o.keepPopupOpen = keepPopupOpen }
+        if let weatherEnabled { o.weatherEnabled = weatherEnabled }
+        if let weatherCity, weatherCity.isValidCoordinate { o.weatherCity = weatherCity }
+        if let weatherProvider { o.weatherProvider = weatherProvider }
+        if let weatherUnit { o.weatherUnit = weatherUnit }
+        if let weatherRefreshMinutes { o.weatherRefreshMinutes = weatherRefreshMinutes }
         o.secondary = secondary
         o.timeZoneID = timeZoneID ?? (tehran ? "Asia/Tehran" : StandardTimeZone.systemID)
         o.names = names; o.religious = religious

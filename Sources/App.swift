@@ -53,7 +53,7 @@ import CoreText
             SystemServices.shared.onUpdateAvailable = { [weak self] version in
                 self?.showUpdateAvailable(version)
             }
-            SystemServices.shared.start(); AppleCalendarSync.shared.start(agenda)
+            SystemServices.shared.start(); AppleCalendarSync.shared.start(agenda); WeatherService.shared.start(options:options)
         }
         status = NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
         status.button?.target = self
@@ -194,6 +194,7 @@ import CoreText
         popover.present(at:button,keepOpen:options.keepPopupOpen) { limit in
             CalendarPanel(options,agenda,limit:limit,initialDay:nextSelection,about:{ self.openSettings(.about) },updates:{ self.openSettings(.updates) },convert:openConverter,prefs:{ self.openSettings(.general) },edit:openEditor)
         }
+        if !checkpoint { WeatherService.shared.refreshIfNeeded() }
         nextSelection = nil
     }
     func openSettings(_ tab: PreferenceTab) {

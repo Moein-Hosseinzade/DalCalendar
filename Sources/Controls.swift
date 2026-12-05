@@ -761,12 +761,26 @@ struct ItemEditor: View {
 }
 
 enum PreferenceTab: CaseIterable {
-    case general, calendars, data, updates, about
+    case general, calendars, weather, data, updates, about
     var icon: String {
-        switch self { case .general: "slider.horizontal.3"; case .calendars: "calendar"; case .data: "externaldrive"; case .updates: "arrow.triangle.2.circlepath"; case .about: "info.circle" }
+        switch self {
+        case .general: "slider.horizontal.3"
+        case .calendars: "calendar"
+        case .weather: "cloud.sun"
+        case .data: "externaldrive"
+        case .updates: "arrow.triangle.2.circlepath"
+        case .about: "info.circle"
+        }
     }
     @MainActor func title(_ o:Options) -> String {
-        switch self { case .general: o.t("عمومی","General"); case .calendars: o.t("تقویم‌ها","Calendars"); case .data: o.t("داده‌ها","Data"); case .updates: o.t("به‌روزرسانی","Updates"); case .about: o.t("درباره","About") }
+        switch self {
+        case .general: o.t("عمومی","General")
+        case .calendars: o.t("تقویم‌ها","Calendars")
+        case .weather: o.t("آب‌وهوا","Weather")
+        case .data: o.t("داده‌ها","Data")
+        case .updates: o.t("به‌روزرسانی","Updates")
+        case .about: o.t("درباره","About")
+        }
     }
 }
 private struct SettingsLabelStyle: LabeledContentStyle {
@@ -918,6 +932,334 @@ struct CountdownColorPicker: View {
     }
 }
 
+struct WeatherPreferences: View {
+    @ObservedObject var opt: Options
+    @ObservedObject private var weather = WeatherService.shared
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var searchText = ""
+    @State private var onlineResults: [WeatherCity] = []
+    @State private var searchingOnline = false
+    @State private var onlineError = false
+    @State private var onlineTask: Task<Void, Never>?
+    @State private var apiKeyInput = ""
+    @State private var keySaved = false
+
+    private var filteredLocalCities: [WeatherCity] {
+        WeatherCityCatalog.filter(WeatherCityCatalog.all, query: searchText)
+    }
+
+    private var displayedCities: [WeatherCity] {
+        let local = filteredLocalCities
+        guard !onlineResults.isEmpty else { return local }
+        let existingIDs = Set(local.map(\.id))
+        let extra = onlineResults.filter { !existingIDs.contains($0.id) }
+        return local + extra
+    }
+
+    private var trimmedQuery: String {
+        searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            SettingsGroup(opt.t("نمایش آب‌وهوا", "Weather display")) {
+                Toggle(opt.t("نمایش آب‌وهوا در پنجرهٔ تقویم", "Show weather in calendar popup"), isOn: $opt.weatherEnabled)
+                Text(opt.t(
+                    "دمای شهر انتخاب‌شده و نماد وضعیت هوا در سمت چپ نوار بالای پنجرهٔ تقویم نمایش داده می‌شود. هنگام موجود بودن نسخهٔ جدید، آیکون به‌روزرسانی به‌صورت خودکار جایگزین آن می‌شود.",
+                    "Displays the selected city’s temperature and weather icon on the left side of the popup header. When an app update is available, the update icon automatically takes its place."
+                ))
+                .font(vaz(12))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                LabeledContent(opt.t("واحد دما", "Temperature unit")) {
+                    Picker(opt.t("واحد دما", "Temperature unit"), selection: $opt.weatherUnit) {
+                        ForEach(TemperatureUnit.allCases, id: \.self) { unit in
+                            Text(unit.title(persian: opt.fa)).tag(unit)
+                        }
+                    }
+                    .labelsHidden()
+                    .fixedSize()
+                }
+            }
+
+            SettingsGroup(opt.t("شهر", "City")) {
+                HStack(spacing: 8) {
+                    Image(systemName: "mappin.and.ellipse")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Color.accentColor)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(opt.weatherCity.displayName(persian: opt.fa))
+                            .font(vaz(13, bold: true))
+                        Text(opt.weatherCity.coordinateLabel)
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                            .environment(\.layoutDirection, .leftToRight)
+                    }
+                    Spacer()
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "magnifyingglass")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                        TextField(opt.t("جستجوی شهر یا کشور…", "Search city or country…"), text: $searchText)
+                            .textFieldStyle(.plain)
+                            .font(vaz(12.5))
+                        if !searchText.isEmpty {
+                            Button {
+                                searchText = ""
+                                onlineResults = []
+                                onlineError = false
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(opt.t("پاک کردن جستجو", "Clear search"))
+                        }
+                    }
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 6)
+                    .background(.background, in: RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.primary.opacity(0.12)))
+
+                    ScrollView {
+                        LazyVStack(spacing: 2) {
+                            if displayedCities.isEmpty {
+                                Text(opt.t(
+                                    "شهری در فهرست پیش‌فرض پیدا نشد. می‌توانید به‌صورت آنلاین جستجو کنید.",
+                                    "No matching city in the built-in list. Try searching online below."
+                                ))
+                                .font(vaz(12))
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 10)
+                            } else {
+                                ForEach(displayedCities) { city in
+                                    let selected = city.id == opt.weatherCity.id
+                                    Button {
+                                        opt.weatherCity = city
+                                    } label: {
+                                        HStack(spacing: 8) {
+                                            Text(city.cityName(persian: opt.fa))
+                                                .font(vaz(12.5, bold: selected))
+                                                .lineLimit(1)
+                                            if !city.countryName(persian: opt.fa).isEmpty {
+                                                Text(city.countryName(persian: opt.fa))
+                                                    .font(vaz(11.5))
+                                                    .foregroundStyle(selected ? Color.white.opacity(0.85) : .secondary)
+                                                    .lineLimit(1)
+                                            }
+                                            Spacer(minLength: 6)
+                                            if selected {
+                                                Image(systemName: "checkmark")
+                                                    .font(.system(size: 10.5, weight: .bold))
+                                            }
+                                        }
+                                        .foregroundStyle(selected ? Color.white : Color.primary)
+                                        .padding(.horizontal, 9)
+                                        .padding(.vertical, 6)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .background(selected ? Color.accentColor : .clear, in: RoundedRectangle(cornerRadius: 7))
+                                        .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                        .padding(4)
+                    }
+                    .frame(height: 168)
+                    .background(.background.opacity(0.55), in: RoundedRectangle(cornerRadius: 9))
+                    .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(.primary.opacity(0.08)))
+
+                    if trimmedQuery.count >= 2 && !opt.checkpoint {
+                        HStack(spacing: 8) {
+                            Button {
+                                runOnlineCitySearch()
+                            } label: {
+                                HStack(spacing: 5) {
+                                    Image(systemName: "globe")
+                                        .font(.system(size: 11))
+                                    Text(opt.t("جستجوی آنلاین شهرهای بیشتر…", "Search more cities online…"))
+                                        .font(vaz(11.5, bold: true))
+                                }
+                            }
+                            .buttonStyle(.link)
+                            .disabled(searchingOnline)
+
+                            if searchingOnline {
+                                ProgressView().controlSize(.small)
+                            } else if onlineError {
+                                Text(opt.t("جستجوی آنلاین ناموفق بود.", "Online search failed."))
+                                    .font(vaz(11))
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                        }
+                    }
+                }
+            }
+            .opacity(opt.weatherEnabled ? 1 : 0.55)
+            .disabled(!opt.weatherEnabled)
+
+            SettingsGroup(opt.t("منبع و به‌روزرسانی", "Source and refresh")) {
+                LabeledContent(opt.t("منبع آب‌وهوا", "Weather source")) {
+                    Picker(opt.t("منبع آب‌وهوا", "Weather source"), selection: $opt.weatherProvider) {
+                        ForEach(WeatherProvider.allCases) { provider in
+                            Text(provider.pickerTitle(persian: opt.fa)).tag(provider)
+                        }
+                    }
+                    .labelsHidden()
+                    .fixedSize()
+                }
+
+                if opt.weatherProvider.requiresAPIKey {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 8) {
+                            SecureField(opt.t("کلید API رایگان را وارد کنید", "Enter free API key"), text: $apiKeyInput)
+                                .textFieldStyle(.roundedBorder)
+                                .font(.system(size: 12))
+                                .environment(\.layoutDirection, .leftToRight)
+                            Button(opt.t("ذخیره", "Save")) {
+                                WeatherAPIKeyStore.save(apiKeyInput, for: opt.weatherProvider)
+                                keySaved = true
+                                weather.handleAPIKeyUpdated()
+                            }
+                            .controlSize(.small)
+                        }
+                        HStack(spacing: 10) {
+                            if let url = opt.weatherProvider.apiKeyURL {
+                                Link(opt.t("دریافت کلید رایگان", "Get a free API key"), destination: url)
+                                    .font(vaz(11.5))
+                            }
+                            if keySaved {
+                                Text(opt.t("ذخیره شد", "Saved"))
+                                    .font(vaz(11.5))
+                                    .foregroundStyle(.green)
+                            }
+                            Spacer()
+                        }
+                        Text(opt.t(
+                            "کلید API فقط روی همین مک نگهداری می‌شود و در فایل‌های پشتیبان ذخیره نمی‌شود.",
+                            "API keys are stored privately on this Mac only and are never included in backups."
+                        ))
+                        .font(vaz(11))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+
+                LabeledContent(opt.t("بازهٔ به‌روزرسانی", "Refresh interval")) {
+                    Picker(opt.t("بازهٔ به‌روزرسانی", "Refresh interval"), selection: $opt.weatherRefreshMinutes) {
+                        ForEach(WeatherRefreshInterval.allCases, id: \.self) { interval in
+                            Text(interval.title(persian: opt.fa)).tag(interval)
+                        }
+                    }
+                    .labelsHidden()
+                    .fixedSize()
+                }
+
+                HStack(spacing: 10) {
+                    if let snap = weather.snapshot, snap.cityID == opt.weatherCity.id {
+                        VStack(spacing: -1.5) {
+                            Image(systemName: snap.condition.symbolName)
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(snap.condition.color(in: colorScheme))
+                            Text(opt.weatherUnit.shortTemperature(fromCelsius: snap.temperatureCelsius, persian: opt.fa))
+                                .font(opt.fa ? vaz(9.5, bold: true) : .system(size: 9.5, weight: .bold))
+                                .monospacedDigit()
+                        }
+                        .frame(width: 30, height: 28)
+                        .background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            let temp = opt.weatherUnit.fullTemperature(fromCelsius: snap.temperatureCelsius, persian: opt.fa)
+                            let wind = Int(snap.windSpeedKmh.rounded())
+                            let windText = opt.fa ? "باد \(digits(wind)) کیلومتر/ساعت" : "Wind \(wind) km/h"
+                            Text("\(snap.condition.title(persian: opt.fa)) · \(temp) · \(windText)")
+                                .font(vaz(12, bold: true))
+                            let fmt = Date.FormatStyle(date: .omitted, time: .shortened, locale: Locale(identifier: opt.fa ? "fa_IR" : "en_US"))
+                            Text(opt.t("آخرین دریافت", "Last updated") + "  " + snap.fetchedAt.formatted(fmt) + " · " + snap.provider.name)
+                                .font(vaz(11))
+                                .foregroundStyle(.secondary)
+                        }
+                    } else if let error = weather.lastError {
+                        Text(error.message(persian: opt.fa))
+                            .font(vaz(12))
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        Text(opt.weatherEnabled
+                             ? opt.t("آمادهٔ دریافت وضعیت هوا.", "Ready to fetch weather.")
+                             : opt.t("نمایش آب‌وهوا خاموش است.", "Weather display is off."))
+                            .font(vaz(12))
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if weather.isRefreshing {
+                        ProgressView().controlSize(.small)
+                    }
+                    Button(opt.t("به‌روزرسانی", "Refresh")) {
+                        weather.refreshManually(enforceCooldown: false)
+                    }
+                    .disabled(!opt.weatherEnabled || weather.isRefreshing || opt.checkpoint)
+                }
+
+                if let error = weather.lastError, weather.snapshot?.cityID == opt.weatherCity.id {
+                    Text(error.message(persian: opt.fa))
+                        .font(vaz(11.5))
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .opacity(opt.weatherEnabled ? 1 : 0.55)
+            .disabled(!opt.weatherEnabled)
+        }
+        .onAppear {
+            apiKeyInput = WeatherAPIKeyStore.load(for: opt.weatherProvider)
+            keySaved = false
+        }
+        .onChange(of: opt.weatherProvider) { _, next in
+            apiKeyInput = WeatherAPIKeyStore.load(for: next)
+            keySaved = false
+        }
+        .onChange(of: searchText) { _, _ in
+            onlineError = false
+            if trimmedQuery.isEmpty {
+                onlineResults = []
+            }
+        }
+        .onDisappear {
+            onlineTask?.cancel()
+        }
+    }
+
+    private func runOnlineCitySearch() {
+        let query = trimmedQuery
+        guard query.count >= 2 else { return }
+        onlineTask?.cancel()
+        searchingOnline = true
+        onlineError = false
+        let ua = weather.userAgent
+        onlineTask = Task {
+            do {
+                let found = try await WeatherCityCatalog.searchOnline(query: query, userAgent: ua)
+                guard !Task.isCancelled else { return }
+                onlineResults = found
+                searchingOnline = false
+            } catch {
+                guard !Task.isCancelled else { return }
+                onlineError = true
+                searchingOnline = false
+            }
+        }
+    }
+}
+
 struct Preferences: View {
     @ObservedObject var opt: Options
     @ObservedObject var agenda: Agenda
@@ -931,13 +1273,13 @@ struct Preferences: View {
     }
     var body: some View {
         FittedWindow(width:580,bodyLimit:429,scrollIdentity:tab,onSize:onSize) {
-            HStack(spacing:9) {
+            HStack(spacing:8) {
                 ForEach(PreferenceTab.allCases,id:\.self) { value in
                     Button { tab = value } label:{
                         VStack(spacing:4) {
                             Image(systemName:value.icon).font(.system(size:18,weight:.medium))
                             Text(value.title(opt)).font(vaz(12))
-                        }.frame(width:82,height:52)
+                        }.frame(width:78,height:52)
                          .foregroundStyle(tab == value ? Color.accentColor : Color.secondary)
                          .background(tab == value ? Color.accentColor.opacity(0.085) : .clear,in:RoundedRectangle(cornerRadius:10))
                          .overlay {
@@ -1076,6 +1418,8 @@ struct Preferences: View {
                 Toggle(opt.t("منطقهٔ مک","Follow Mac region"),isOn:$opt.followRegion)
                 Toggle(opt.t("ایالات متحده","United States"),isOn:$opt.us); Toggle(opt.t("کانادا","Canada"),isOn:$opt.ca)
             }
+        case .weather:
+            WeatherPreferences(opt:opt)
         case .data:
             if !opt.checkpoint { AppleCalendarPreferences(opt:opt) }
             SettingsGroup(opt.t("نسخهٔ پشتیبان","Backup")) {

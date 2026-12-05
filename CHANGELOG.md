@@ -2,6 +2,25 @@
 
 ---
 
+## 1.5.0 (build 57) — 2026-12-05
+
+### Added
+
+- **Compact Weather Display (`Weather.swift`, `Popover.swift`, `Controls.swift`, `Resources/cities.json`)**:
+  - Added an optional `28×28` stacked weather badge (off by default) on the left side of the calendar popup header showing the selected city's current temperature and a 6-state condition icon (`sun`, `cloud`, `night`, `rain`, `snow`, `wind`), sized to balance the right-side Settings icon.
+  - Automatically hides the weather badge whenever a newer app version is available so the update icon retains exclusive priority in the left header slot.
+  - Added a dedicated **Weather** (`آب‌وهوا`) tab in Settings with °C/°F unit selection, a bundled bilingual (Persian/English) catalog of 233 cities with instant normalized keyword search plus optional online city geocoding, 5 free weather API sources (**Open-Meteo**, **MET Norway / Yr.no**, **wttr.in**, **OpenWeatherMap**, and **WeatherAPI.com**), private local API-key storage excluded from backups, and smart 30-minute stale-while-revalidate refresh (configurable to 15 min / 30 min / 1 hour, plus wake-from-sleep and popup-open refresh).
+  - Added offline unit tests in `Tests/WeatherChecks.swift` covering the city catalog, Persian/English search normalization, all 5 API parsers, 6-state condition priority, update-vs-weather hiding, and `LocalBackup` backwards compatibility.
+
+### Modified
+
+- Extended `Options` and `LocalBackup` (`Agenda.swift`) with optional weather preferences while maintaining full backwards compatibility with legacy backups and keeping personal API keys out of backup exports.
+- Adjusted the Settings tab bar width (`Controls.swift`) to fit 6 tabs cleanly within the `580pt` Settings window.
+
+### Removed
+
+- No removals.
+
 ## 1.4.1 (build 56) — 2026-12-05
 
 ### Added

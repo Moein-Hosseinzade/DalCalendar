@@ -34,6 +34,7 @@ struct CalendarPanel: View {
     @ObservedObject var opt: Options
     @ObservedObject var agenda: Agenda
     @ObservedObject private var services = SystemServices.shared
+    @ObservedObject private var weather = WeatherService.shared
     var about: () -> Void
     var updates: () -> Void
     var convert: (CivilDay) -> Void
@@ -152,6 +153,33 @@ struct CalendarPanel: View {
                     .padding(.leading,5)
                     .help(opt.t("نسخهٔ \(version) موجود است","Version \(version) is available"))
                     .accessibilityLabel(opt.t("نسخهٔ جدید \(version) موجود است","Update available: version \(version)"))
+                } else if let snapshot = weather.visibleSnapshot(for:opt,availableUpdate:availableUpdate) {
+                    Button {
+                        weather.refreshManually(enforceCooldown:true)
+                    } label:{
+                        VStack(spacing:-1.5) {
+                            Image(systemName:snapshot.condition.symbolName)
+                                .font(.system(size:10,weight:.semibold))
+                                .foregroundStyle(snapshot.condition.color(in:colorScheme))
+                            Text(opt.weatherUnit.shortTemperature(fromCelsius:snapshot.temperatureCelsius,persian:opt.fa))
+                                .font(opt.fa ? vaz(9.5,bold:true) : .system(size:9.5,weight:.bold))
+                                .monospacedDigit()
+                                .foregroundStyle(.primary.opacity(0.88))
+                                .offset(y:opt.fa ? 0.5 : 0)
+                        }
+                        .frame(minWidth:28,maxWidth:32,minHeight:28,maxHeight:28)
+                        .background(.primary.opacity(0.06),in:RoundedRectangle(cornerRadius:8))
+                        .opacity(weather.isRefreshing ? 0.65 : 1)
+                        .frame(width:32,height:32)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.leading,5)
+                    .help(weather.tooltipText(for:snapshot,options:opt))
+                    .accessibilityLabel(opt.t(
+                        "آب‌وهوای \(opt.weatherCity.cityName(persian:true))، \(snapshot.condition.title(persian:true))، \(opt.weatherUnit.fullTemperature(fromCelsius:snapshot.temperatureCelsius,persian:true))",
+                        "Weather in \(opt.weatherCity.cityName(persian:false)), \(snapshot.condition.title(persian:false)), \(opt.weatherUnit.fullTemperature(fromCelsius:snapshot.temperatureCelsius,persian:false))"
+                    ))
                 }
                 Spacer()
                 Menu {

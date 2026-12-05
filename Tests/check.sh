@@ -9,7 +9,7 @@ sources=(Sources/*.swift)
 sources=("${(@)sources:#Sources/App.swift}")
 "$compiler[@]" Sources/CalendarModel.swift Tests/CalendarChecks.swift -o build/CalendarChecks
 build/CalendarChecks
-for check in AgendaChecks CheckpointRender PopupPlacementChecks DalCalendarChecks AppleSyncChecks; do
+for check in AgendaChecks CheckpointRender PopupPlacementChecks DalCalendarChecks AppleSyncChecks WeatherChecks; do
     "$compiler[@]" "$sources[@]" "Tests/$check.swift" -o "build/$check"
     if [[ $check == CheckpointRender ]]; then
         "build/$check" build/Checkpoint.png
