@@ -128,6 +128,7 @@ struct CalendarPanel: View {
             Button { selected = today } label:{
                 Text(opt.fa ? "امروز: " + date : "Today · " + date)
                     .font(vaz(15)).lineLimit(1).padding(.horizontal,40).frame(maxWidth:.infinity)
+                    .offset(y:2)
             }.buttonStyle(.plain).help(opt.t("بازگشت به امروز","Return to today"))
             HStack(spacing:0) {
                 if let version = availableUpdate {

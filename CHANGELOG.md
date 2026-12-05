@@ -2,6 +2,21 @@
 
 ---
 
+## 1.4.1 (build 56) — 2026-12-05
+
+### Added
+
+- No additions.
+
+### Modified
+
+- Adjusted the popover header "Today" text (`Popover.swift`) downward by 2 pt (+2 pt top, -2 pt bottom) for improved vertical optical alignment.
+- Replaced deprecated `hdiutil create` with `diskutil image create from` in `build.sh` for DMG packaging.
+
+### Removed
+
+- No removals.
+
 ## 1.4.0 (build 55) — 2026-12-04
 
 ### Added

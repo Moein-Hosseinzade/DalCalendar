@@ -62,7 +62,7 @@ jobs:
           grep -q '^### Added$' <<< "$latest_entry"
           grep -q '^### Modified$' <<< "$latest_entry"
           grep -q '^### Removed$' <<< "$latest_entry"
-          echo "DMG_NAME=DalCalendar-$version-build$build.dmg" >> "$GITHUB_ENV"
+          echo "DMG_NAME=DalCalendar-$version-arm64.dmg" >> "$GITHUB_ENV"
           echo "DEVELOPER_DIR=$(xcode-select -p)" >> "$GITHUB_ENV"
 
       - name: Test and build for macOS 27

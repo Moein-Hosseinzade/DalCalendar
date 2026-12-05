@@ -2,13 +2,13 @@
 
 **Persian and Gregorian dates, tasks, and events in your Mac’s menu bar.**
 
-See what’s on today, plan a recurring task, or convert a date without opening a full calendar window. DalCalendar works offline with a local agenda and optionally syncs with macOS Calendar (including Google, iCloud, and other Internet Accounts) and macOS Reminders.
+See what’s on today, plan a recurring task, or convert a date without opening a full calendar window. DalCalendar works offline with a local agenda and optionally syncs live with macOS Calendar (including Google, iCloud, Exchange, and other Internet Accounts) and macOS Reminders.
 
 ![DalCalendar’s translucent calendar popup with Persian and Gregorian dates and a daily agenda against a midnight-blue desktop](images/calendar-mockup.png)
 
 *Product mockup based on the DalCalendar interface.*
 
-**Version 1.4.0 · build 55**
+**Version 1.4.1 · build 56**
 
 Requires **macOS 27 or later** on an **Apple silicon Mac**.
 
@@ -22,20 +22,21 @@ Requires **macOS 27 or later** on an **Apple silicon Mac**.
 
 **If macOS blocks the first launch:** After trying to open DalCalendar, go to **System Settings → Privacy & Security** and click **Open Anyway**. Only do this for a copy you downloaded from the project’s GitHub Releases page. [Apple’s instructions](https://support.apple.com/en-us/102445)
 
-The disk image also includes [the installation note](Install.txt), which has a Terminal alternative.
+The disk image also includes [the installation note](Install.txt), which has a Terminal alternative (`xattr -cr /Applications/DalCalendar.app`).
 
 ## Get started
 
-- Click the menu-bar date again or press **Esc** to close the popup. Clicking elsewhere on the desktop leaves the popup open.
-- Select a day and click **+** to add a task or event. To start with today’s date, right-click the menu-bar date and choose **New Task or Event**. The same menu offers **Convert Date**, **About**, **Settings**, **Check for Updates** when enabled, and **Quit**.
+- **Open and close the popup.** Left-click the menu-bar date to open the translucent calendar popup. By default, clicking elsewhere on the desktop leaves the popup open; click the menu-bar date again or press **Esc** to close it. Prefer auto-dismiss? Turn off **Keep popup open when clicking outside** in **Settings → General**.
+- **Quick menus.** Right-click (or Control-click) the menu-bar date—or click the **menu button** in the top-right corner of the calendar header—for **New Task or Event**, **Convert Date**, **Settings** (`⌘,`), **Check for Updates** / **Update Available**, **About**, and **Quit** (`⌘Q`).
+- **Add on a specific day.** Select any day in the calendar grid and click **+** to create a task or event for that date.
 
 ## Browse dates and see what’s planned
 
-- **Two calendars in one grid.** Make Persian (Solar Hijri) or Gregorian primary, and show or hide the matching date in the other calendar. Use the month arrows or keyboard arrow keys (when the popup is active) to browse dates, and press **Return / Enter** or click the header to return to today.
-- **Agenda at a glance.** Select any day to see its items. A blue dot under a date means there’s an event. An amber dot means there’s an unchecked task. A day with both shows both dots. Complete the last unchecked task and the amber dot disappears.
-- **Today, tomorrow, and overdue.** When viewing today, glance at tomorrow’s agenda and click **Overdue** to expand older unchecked tasks. Click an item to edit it, or use the circle next to a task to check or uncheck it.
-- **Year progress.** The header date, frosted countdown card, and progress bar follow your primary calendar. Persian counts down to **Nowruz**, and Gregorian counts down to **January 1**. Choose from 20 colors and optionally enable **Dark countdown background** or **Dark month grid** under **Settings → Calendars → Date display**.
-- **Holidays and observances.** Show Iranian national, cultural, and religious names, and choose U.S. or Canadian holiday coverage or follow your Mac’s region. Bundled dates cover Iranian public holidays and selected observances for **1405**, selected U.S. and Canadian dates for **2026**, and **January 1, 2027**. Selected later lunar dates are labeled as estimates.
+- **Two calendars in one grid.** Make **Persian (Solar Hijri)** or **Gregorian** primary, and show or hide the matching date in the other calendar. Browse months with the chevron buttons or use **keyboard navigation** while the popup is active: **Left / Right** arrows step day by day across months, **Up / Down** arrows move week by week in the same weekday column across months, and **Return / Enter** (or clicking the header date) jumps back to today.
+- **Agenda at a glance.** Select any day to see its items, automatically sorted as **all-day events → timed events (by start time) → unchecked tasks → checked tasks**. Under each grid cell, a **blue dot** means there is an event and an **amber dot** means there is an unchecked task (days with both show both dots). Completing the last unchecked task hides the amber dot. Event rows and macOS Reminders display their real calendar/list colors.
+- **Today, overdue, tomorrow, and overflow scrolling.** When viewing today, glance at **Tomorrow**’s agenda and expand **Overdue** to review older unchecked local tasks and macOS Reminders. Click any item to edit it, or click a task’s circle to check or uncheck it. When more than 9 items are visible, the agenda scrolls cleanly with a centered bottom indicator triangle that flips upward once you reach the end.
+- **Year progress & countdown.** The header date, frosted countdown card, and progress bar follow your primary calendar—counting down to **Nowruz** in Persian mode or **January 1** in Gregorian mode. Pick from **20 countdown colors** and optionally enable **Dark countdown background** and **Dark month grid** independently under **Settings → Calendars → Date display**.
+- **Holidays and observances.** Fixed Iranian solar holidays and observances are included for every Persian year. Confirmed official Iranian lunar holidays for **1404–1406** come from the University of Tehran Calendar Center, and earlier/future lunar dates fall back to labeled estimates (`Estimated` / `پیش‌بینی‌شده`) while preserving red holiday styling. Toggle occasion names, **National and cultural**, and **Religious** filters independently (hiding names keeps red day-off coloring). For Gregorian dates, enable **Follow Mac region**, **United States**, and/or **Canada** (covering 2026 U.S. federal and Canadian countrywide dates plus January 1, 2027).
 
 ## Plan tasks and events
 
@@ -45,27 +46,29 @@ The disk image also includes [the installation note](Install.txt), which has a T
 
 | Feature | How to use it |
 | --- | --- |
-| **Tasks and events** | Give an item a subject and date. Events can be all-day or timed. Click an existing item to edit or delete it. |
-| **Date and time pickers** | Choose a date in a glass popover beside the date button. Click a time to choose an hour and minute, then set AM or PM. |
-| **Reminders** | Choose a time on the same date for a task or all-day event. Timed events can alert you at the start or beforehand. Allow DalCalendar notifications in macOS to receive reminders. |
-| **Repeating items** | Choose **Daily**, **Weekly**, **Monthly**, or **Yearly**. End a series on a date or let it continue. For shorter months, use the last valid day or skip that occurrence. |
-| **Series edits** | Apply an edit or deletion to one occurrence, that occurrence and future ones, or the entire series. Check off a repeating task one occurrence at a time. |
+| **Tasks and events** | Switch between **Event** and **Task** in the left charcoal rail, enter a subject (standard macOS shortcuts `⌘C`, `⌘V`, `⌘X`, `⌘A`, `⌘Z`, `⇧⌘Z`, and `⌘W` work in all fields), and choose **All day** or a specific start time for events. Click any existing item to edit or delete it (deletion always confirms the item name and calendar/list). |
+| **Date picker** | Click the full-date pill (showing day, month, and year) to choose a day in a glass popover anchored beside the button. |
+| **Fast 24-hour time picker** | Click the **hour** or **minute** segment directly in the `HH:MM` pill to type a 24-hour time (`00:00`–`23:59`) with ASCII, Persian, or Arabic digits, press `:` to jump to minutes, let two hour digits auto-advance, or use **Up / Down** arrows to step. Click the blue chevron to pick from the **AM (`0–11`) / PM (`12–23`)** and 5-minute grid. |
+| **Local reminders** | Turn on **Alert** for local (“On this Mac”) items. Tasks and all-day events alert at a chosen time of day; timed events alert at event time or 5, 15, 30, 60 minutes, or 1 day beforehand. Clicking a macOS notification opens the calendar directly on that day. If notifications are blocked in macOS, the editor shows a direct button to **Open Notification Settings**. |
+| **Repeating items** | Choose **Daily**, **Weekly**, **Monthly**, or **Yearly**, with an optional inclusive **End date**. For local Monthly/Yearly series on shorter months, choose **Follow Settings**, **Last day**, or **Skip**. New repeating items can also be saved directly to macOS Calendar or Reminders as native recurring schedules. |
+| **Series edits & completion** | Check off repeating local tasks one occurrence at a time. Editing or deleting a local series applies to **This occurrence**, **This and future occurrences**, or **Entire series**; recurring macOS Calendar events prompt for **This occurrence** or **This and future occurrences**. |
 
-## Customize your menu bar
+## Customize your menu bar, language, and time zone
 
-Go to **Settings → Calendars → Menu bar**. The preview updates as you change the format or indicator.
+Go to **Settings → General** and **Settings → Calendars**. The menu-bar preview updates live as you make changes.
 
-- **Date format.** Choose day only, month and day, numeric year/month/day, weekday and day, weekday with month and day, full date with weekday, or both calendars. For example, the full Persian date reads **سه‌شنبه ۱۰ آذر ۱۴۰۵**.
-- **Today’s agenda indicator.** The default **Blue and amber dots** style shows blue for events and amber for unchecked tasks. The amber dot returns if you uncheck a task for today. Other styles include a single blue or amber dot, hollow ring, bell, calendar dot, check circle, count badge, flag, and calendar check. Select **Off** to hide it.
-- **Language, appearance, and time zone.** Use Persian or English, light or dark appearance, or follow your Mac. Use your Mac’s time zone or choose Tehran. **Open at Login** is under **Settings → General**.
+- **Menu-bar date format (7 options).** Choose day only, month and day, numeric `YYYY/MM/DD`, weekday and day, weekday with month and day, full date with weekday (e.g., **سه‌شنبه ۱۰ آذر ۱۴۰۵** / **Tue, Dec 1, 2026**), or both calendars (`۱۰ آذر · Dec 1`).
+- **Today’s agenda indicator (11 styles + Off).** The default **Blue and amber dots** shows blue for today’s events and amber for today’s unfinished tasks (stacked vertically when both exist; the amber dot hides once all tasks are completed and returns if you uncheck one). Other styles include **Blue dot**, **Amber dot**, **Hollow ring**, **Bell outline**, **Calendar dot**, **Check circle**, **Count badge**, **Flag**, **Calendar check**, and **Off**.
+- **27 standard time zones.** Choose **Follow Mac** or pick from 27 IANA time zones (including **Tehran**, **UTC**, North America, Europe, Middle East/Asia, Oceania, and South America) with live DST-aware UTC offsets. The active time zone drives Today, the menu-bar date, countdown, event times, and reminders.
+- **Language, appearance, popup behavior, and startup.** Choose **Follow Mac**, **Persian (RTL)**, or **English (LTR)**; **Follow Mac**, **Light**, or **Dark** appearance; toggle **Keep popup open when clicking outside**; and enable **Open DalCalendar at login** under **Settings → General**.
 
 ## Convert a date
 
-Right-click the menu-bar date and choose **Convert Date**. Enter a date as **year/month/day** or use **Pick date**. The **From** and **To** cards show the conversion direction. Use the swap button to reverse it while keeping the same day, then select **Copy** to copy the result.
+Open **Convert Date** from the menu-bar right-click menu or the calendar header menu. Type a date as **year/month/day** (using `/`, `-`, or `.` and ASCII, Persian, or Arabic digits) or click **Pick date**. The **From** and **To** cards show the conversion direction; click the **swap** button to reverse calendars while keeping the exact same day, then click **Copy** to copy the formatted result to your clipboard.
 
-## Sync, back up, and export
+## Sync, back up, export, and updates
 
-- **macOS Calendar & Reminders.** In **Settings → Data**, enable **macOS Calendar** and/or **macOS Reminders** to show events from any account configured in macOS *System Settings → Internet Accounts* (such as Google, iCloud, or Exchange) alongside your local agenda. Toggle individual calendars or reminder lists on or off, set a default destination for new items, or pick a specific account calendar per item in the editor. Read-only calendars stay read-only, recurring macOS Calendar events prompt whether to apply edits or deletions to this occurrence or this and future occurrences, and local repeating series stay on your Mac. If an app update resets macOS privacy permissions, DalCalendar automatically re-requests access on launch and offers a one-click **Re-authorize** button in **Settings → Data**.
-- **Back up and restore.** Use **Back Up** to save your local (“On this Mac”) agenda and supported preferences to JSON. **Restore** replaces only your local agenda and preferences without touching macOS Calendar or Reminders.
-- **Export.** Export local (“On this Mac”) tasks as **CSV** and events as **ICS** from **Settings → Data**.
-- **Updates and version.** **Settings → Updates** checks GitHub Releases at launch and daily. When a newer release is available, DalCalendar displays an update popup (with a **View Release Notes** window and a **Don’t show again until the next update** option), a badge in the calendar header, and an amber dot next to **Update Available** in the menu-bar right-click menu. Use **Check** for a manual check, or turn off **Check for updates** to stop both. **About** shows the installed version and credits.
+- **macOS Calendar & Reminders.** In **Settings → Data**, enable **macOS Calendar** and/or **macOS Reminders** to display items from any account configured in macOS *System Settings → Internet Accounts* (Google, iCloud, Exchange, subscribed calendars, etc.) live alongside your local agenda. Calendars and reminder lists are grouped by account with color dots and per-calendar visibility switches. Set default destinations for new events and tasks or choose a specific writable calendar/list per item in the editor. Read-only calendars remain protected. If an app update resets macOS privacy permissions, DalCalendar automatically re-requests access on launch and offers a one-click **Re-authorize** button (or a link to macOS Privacy settings if denied).
+- **Back up and restore.** Use **Back Up…** to save your local (“On this Mac”) agenda and DalCalendar preferences to a formatted JSON file. **Choose File…** validates the backup and replaces only local items and settings—never modifying macOS Calendar or Reminders.
+- **Export.** Export local (“On this Mac”) tasks as UTF-8 **CSV** (`Tasks.csv`) and local events as **ICS** (`Events.ics`, with Persian recurrence rules and exception dates) from **Settings → Data**.
+- **Updates and About.** **Settings → Updates** checks GitHub Releases at launch and daily. When a newer release is found, DalCalendar shows a floating update prompt (with a built-in **View Release Notes** window and a **Don’t show again until the next update** checkbox), an update badge in the calendar header, and an amber dot next to **Update Available** in menus. Click **Check** anytime for a manual check with status and timestamp, or turn off **Check for updates**. **Settings → About** shows the installed version, build number, and credits.
