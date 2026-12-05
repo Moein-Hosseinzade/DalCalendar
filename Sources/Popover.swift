@@ -168,7 +168,6 @@ struct CalendarPanel: View {
                                 .offset(y:opt.fa ? 0.5 : 0)
                         }
                         .frame(minWidth:28,maxWidth:32,minHeight:28,maxHeight:28)
-                        .background(.primary.opacity(0.06),in:RoundedRectangle(cornerRadius:8))
                         .opacity(weather.isRefreshing ? 0.65 : 1)
                         .frame(width:32,height:32)
                         .contentShape(Rectangle())

@@ -1174,7 +1174,6 @@ struct WeatherPreferences: View {
                                 .monospacedDigit()
                         }
                         .frame(width: 30, height: 28)
-                        .background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
 
                         VStack(alignment: .leading, spacing: 2) {
                             let temp = opt.weatherUnit.fullTemperature(fromCelsius: snap.temperatureCelsius, persian: opt.fa)

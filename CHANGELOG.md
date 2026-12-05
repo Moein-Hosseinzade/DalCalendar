@@ -2,6 +2,20 @@
 
 ---
 
+## 1.5.1 (build 58) — 2026-12-05
+
+### Added
+
+- No additions.
+
+### Modified
+
+- Removed the rounded background fill behind the compact weather badge in the calendar popup header (`Popover.swift`) and the matching status preview in **Settings → Weather** (`Controls.swift`) so the weather icon and temperature sit directly on the glass surface.
+
+### Removed
+
+- No removals.
+
 ## 1.5.0 (build 57) — 2026-12-05
 
 ### Added
