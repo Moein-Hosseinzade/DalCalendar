@@ -24,6 +24,80 @@ enum UpdateActivity: Equatable {
     }
 }
 
+enum UpdateErrorKind: Equatable {
+    case network
+    case feedUnavailable
+    case downloadFailed
+    case signatureFailed
+    case runningFromDiskImage
+    case writePermission
+    case installationFailed
+    case unknown
+
+    static func classify(_ error: any Error) -> UpdateErrorKind {
+        let ns = error as NSError
+        if ns.domain == "SUSparkleErrorDomain", (ns.code == 1002 || ns.code == 2001),
+           let underlying = ns.userInfo[NSUnderlyingErrorKey] as? NSError,
+           underlying.domain == NSURLErrorDomain {
+            return .network
+        }
+        return classify(domain: ns.domain, code: ns.code)
+    }
+
+    static func classify(domain: String, code: Int) -> UpdateErrorKind {
+        if domain == NSURLErrorDomain {
+            return .network
+        }
+        if domain == "SUSparkleErrorDomain" {
+            switch code {
+            case 1000, 1002, 1004, 1007: return .feedUnavailable
+            case 1003, 1005: return .runningFromDiskImage
+            case 2000, 2001: return .downloadFailed
+            case 3000, 3001, 3002: return .signatureFailed
+            case 4001, 4012: return .writePermission
+            case 4000, 4002...4010: return .installationFailed
+            default: return .unknown
+            }
+        }
+        return .unknown
+    }
+
+    func detail(persian: Bool) -> String? {
+        switch self {
+        case .network:
+            return persian
+                ? "اتصال به سرور به‌روزرسانی برقرار نشد. اتصال اینترنت را بررسی کنید."
+                : "Could not reach the update server. Check your internet connection."
+        case .feedUnavailable:
+            return persian
+                ? "دریافت اطلاعات نسخهٔ جدید با خطا مواجه شد. لطفاً بعداً دوباره تلاش کنید."
+                : "An error occurred retrieving update information. Please try again later."
+        case .downloadFailed:
+            return persian
+                ? "دانلود بستهٔ به‌روزرسانی ناموفق بود. دوباره تلاش کنید."
+                : "Failed to download the update package. Please try again."
+        case .signatureFailed:
+            return persian
+                ? "امضا یا سلامت بستهٔ به‌روزرسانی تأیید نشد."
+                : "The update package could not be verified."
+        case .runningFromDiskImage:
+            return persian
+                ? "برای به‌روزرسانی خودکار، ابتدا DalCalendar را به پوشهٔ Applications منتقل کنید."
+                : "Move DalCalendar to the Applications folder before installing updates."
+        case .writePermission:
+            return persian
+                ? "مجوز نوشتن برای جایگزینی برنامه کافی نیست."
+                : "Insufficient permission to replace the installed app."
+        case .installationFailed:
+            return persian
+                ? "نصب به‌روزرسانی با خطا مواجه شد. می‌توانید نسخهٔ جدید را از گیت‌هاب دریافت کنید."
+                : "Installing the update failed. You can download it from GitHub Releases."
+        case .unknown:
+            return nil
+        }
+    }
+}
+
 /// Pure-Swift reply & cancellation coordinator so every Sparkle callback is invoked at most once.
 @MainActor final class UpdateInteractionSession {
     private var choiceHandler: ((UpdateUserChoice) -> Void)?
@@ -199,7 +273,7 @@ import Sparkle
 
     func showUpdaterError(_ error: any Error, acknowledgement: @escaping () -> Void) {
         services?.interaction.clear()
-        services?.handleSparkleError(error.localizedDescription)
+        services?.handleSparkleError(UpdateErrorKind.classify(error))
         acknowledgement()
     }
 

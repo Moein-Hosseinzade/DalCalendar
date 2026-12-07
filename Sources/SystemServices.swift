@@ -67,7 +67,7 @@ enum GitHubUpdateStatus: Equatable {
     @Published private(set) var sparkleActive = false
     @Published private(set) var updateStatus: GitHubUpdateStatus = .idle
     @Published private(set) var updateActivity: UpdateActivity?
-    @Published private(set) var updateErrorDetail: String?
+    @Published private(set) var updateErrorKind: UpdateErrorKind?
     @Published private(set) var lastUpdateCheck: Date?
     @Published private(set) var latestReleaseNotes = ""
     @Published private(set) var latestReleaseURL = SystemServices.releasesURL
@@ -138,7 +138,7 @@ enum GitHubUpdateStatus: Equatable {
         #if DAL_SPARKLE
         if sparkleActive, let updater = sparkleUpdater {
             guard Self.allowsUpdateCheck(updatesEnabled:updatesEnabled,manual:manual) else { return }
-            updateErrorDetail = nil
+            updateErrorKind = nil
             if manual {
                 guard updater.canCheckForUpdates else {
                     focusUpdateWindow()
@@ -157,7 +157,7 @@ enum GitHubUpdateStatus: Equatable {
 
     private func checkGitHubFallback(manual: Bool) {
         guard Self.allowsUpdateCheck(updatesEnabled:updatesEnabled,manual:manual), updateTask == nil else { return }
-        updateErrorDetail = nil
+        updateErrorKind = nil
         updateStatus = .checking
         updateTask = Task {
             let result: GitHubUpdateStatus
@@ -199,7 +199,7 @@ enum GitHubUpdateStatus: Equatable {
             if !enabled {
                 updater.automaticallyDownloadsUpdates = false
                 updateStatus = .idle
-                updateErrorDetail = nil
+                updateErrorKind = nil
             }
             automaticDownloadsEnabled = Self.resolvedAutomaticDownloads(
                 updatesEnabled:enabled,
@@ -218,7 +218,7 @@ enum GitHubUpdateStatus: Equatable {
             updateTask = nil
             updateStatus = .idle
             updateActivity = nil
-            updateErrorDetail = nil
+            updateErrorKind = nil
             lastUpdateCheck = nil
             lastPromptedVersion = nil
         }
@@ -320,7 +320,7 @@ enum GitHubUpdateStatus: Equatable {
     // MARK: - Sparkle Driver Callbacks
 
     func handleSparkleCheckingStarted() {
-        updateErrorDetail = nil
+        updateErrorKind = nil
         updateStatus = .checking
     }
 
@@ -332,7 +332,7 @@ enum GitHubUpdateStatus: Equatable {
         alreadyDownloaded: Bool,
         userInitiated: Bool
     ) {
-        updateErrorDetail = nil
+        updateErrorKind = nil
         latestReleaseNotes = notes
         latestReleaseURL = infoURL
         updateStatus = .available(version)
@@ -350,7 +350,7 @@ enum GitHubUpdateStatus: Equatable {
     }
 
     func handleSparkleNoUpdateFound() {
-        updateErrorDetail = nil
+        updateErrorKind = nil
         updateStatus = .current
         updateActivity = nil
         #if DAL_SPARKLE
@@ -359,8 +359,8 @@ enum GitHubUpdateStatus: Equatable {
         onDismissUpdateWindow?()
     }
 
-    func handleSparkleError(_ message: String) {
-        updateErrorDetail = message
+    func handleSparkleError(_ kind: UpdateErrorKind) {
+        updateErrorKind = kind
         updateStatus = .failed
         updateActivity = nil
         #if DAL_SPARKLE
@@ -370,7 +370,7 @@ enum GitHubUpdateStatus: Equatable {
     }
 
     func handleSparkleActivity(_ activity: UpdateActivity) {
-        updateErrorDetail = nil
+        updateErrorKind = nil
         updateActivity = activity
         onUpdateAvailable?(activity.version)
     }

@@ -1469,7 +1469,7 @@ struct Preferences: View {
                             ProgressView().controlSize(.small).accessibilityHidden(true)
                         }
                     }
-                    if let detail = services.updateErrorDetail, !detail.isEmpty, services.updateStatus == .failed {
+                    if let detail = services.updateErrorKind?.detail(persian:opt.fa), !detail.isEmpty, services.updateStatus == .failed {
                         Text(detail).font(vaz(11)).foregroundStyle(.secondary).lineLimit(2)
                     }
                     if let lastCheck = services.lastUpdateCheck {

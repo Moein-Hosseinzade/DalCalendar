@@ -2,6 +2,21 @@
 
 ---
 
+## 1.6.3 (build 62) — 2026-12-07
+
+### Added
+
+- Added bilingual (`UpdateErrorKind`) classification for Sparkle and network update errors in `SparkleUserDriver.swift` with unit tests in `Tests/AgendaChecks.swift`.
+
+### Modified
+
+- **Localized Update Error Details (`SparkleUserDriver.swift`, `SystemServices.swift`, `Controls.swift`)**:
+  - Replaced raw system-language `error.localizedDescription` strings from Sparkle with localized Persian/English error messages that follow DalCalendar's in-app language setting and update live when switching languages.
+
+### Removed
+
+- No removals.
+
 ## 1.6.2 (build 61) — 2026-12-07
 
 ### Added
