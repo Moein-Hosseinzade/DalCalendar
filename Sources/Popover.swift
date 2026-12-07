@@ -60,7 +60,7 @@ struct CalendarPanel: View {
     var tomorrow: [AgendaItem] { selected == today ? agenda.on(today.adding(1),opt.zone) : [] }
     var holidayText: String {
         let regional = regionalHolidays(selected,regions:opt.regions).map { (opt.fa ? $0.fa : $0.en) + " (" + $0.region + ")" }
-        let iranian = occasions(selected).filter { opt.names && ($0.religious ? opt.religious : opt.cultural) }
+        let iranian = occasions(selected).filter { opt.shows($0) }
             .map { (opt.fa ? $0.fa : $0.en) + ($0.estimated ? opt.t(" · پیش‌بینی‌شده"," · Estimated") : "") }
         return (iranian + regional).joined(separator:" · ")
     }

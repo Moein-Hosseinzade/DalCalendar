@@ -192,6 +192,8 @@ struct StandardTimeZone: Identifiable, Hashable {
     @Published var names: Bool { didSet { save(names,"names") } }
     @Published var religious: Bool { didSet { save(religious,"religious") } }
     @Published var cultural: Bool { didSet { save(cultural,"cultural") } }
+    @Published var professions: Bool { didSet { save(professions,"professions") } }
+    @Published var international: Bool { didSet { save(international,"international") } }
     @Published var followRegion: Bool { didSet { save(followRegion,"followRegion") } }
     @Published var us: Bool { didSet { save(us,"us") } }
     @Published var ca: Bool { didSet { save(ca,"ca") } }
@@ -238,6 +240,8 @@ struct StandardTimeZone: Identifiable, Hashable {
         names = d.object(forKey:"names") as? Bool ?? true
         religious = d.object(forKey:"religious") as? Bool ?? true
         cultural = d.object(forKey:"cultural") as? Bool ?? true
+        professions = d.object(forKey:"professions") as? Bool ?? true
+        international = d.object(forKey:"international") as? Bool ?? true
         weatherEnabled = !checkpoint && d.bool(forKey:"weatherEnabled")
         if let cityData = d.data(forKey:"weatherCity"),
            let savedCity = try? JSONDecoder().decode(WeatherCity.self,from:cityData),
@@ -257,6 +261,15 @@ struct StandardTimeZone: Identifiable, Hashable {
     }
     var fa: Bool { language == "fa" || (language == "system" && (Locale.preferredLanguages.first ?? "").hasPrefix("fa")) }
     func t(_ faText: String, _ en: String) -> String { fa ? faText : en }
+    func shows(_ occasion: Occasion) -> Bool {
+        guard names else { return false }
+        switch occasion.category {
+        case .cultural: return cultural
+        case .religious: return religious
+        case .professions: return professions
+        case .international: return international
+        }
+    }
     var zone: TimeZone {
         guard timeZoneID != StandardTimeZone.systemID, let tz = TimeZone(identifier:timeZoneID) else {
             return .autoupdatingCurrent
@@ -283,6 +296,8 @@ struct LocalBackup: Codable {
     let weatherProvider: WeatherProvider?
     let weatherUnit: TemperatureUnit?
     let weatherRefreshMinutes: WeatherRefreshInterval?
+    let professions: Bool?
+    let international: Bool?
     let version: Int
     let items: [AgendaItem]
     let language, appearance: String
@@ -306,6 +321,7 @@ struct LocalBackup: Codable {
         weatherRefreshMinutes = o.weatherRefreshMinutes
         persianPrimary = o.persianPrimary; secondary = o.secondary; tehran = o.timeZoneID == "Asia/Tehran"
         names = o.names; religious = o.religious; cultural = o.cultural
+        professions = o.professions; international = o.international
         followRegion = o.followRegion; us = o.us; ca = o.ca
     }
     func validate() throws {
@@ -341,6 +357,9 @@ struct LocalBackup: Codable {
         o.secondary = secondary
         o.timeZoneID = timeZoneID ?? (tehran ? "Asia/Tehran" : StandardTimeZone.systemID)
         o.names = names; o.religious = religious
-        o.cultural = cultural; o.followRegion = followRegion; o.us = us; o.ca = ca
+        o.cultural = cultural
+        if let professions { o.professions = professions }
+        if let international { o.international = international }
+        o.followRegion = followRegion; o.us = us; o.ca = ca
     }
 }

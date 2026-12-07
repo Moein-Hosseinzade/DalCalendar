@@ -1408,10 +1408,16 @@ struct Preferences: View {
                 }.onChange(of:skipMissing) { _,v in agenda.defaultSkip = v; agenda.objectWillChange.send(); agenda.didSave?() }
                 Text(opt.t("۳۱ شهریور در مهر به ۳۰ مهر منتقل می‌شود یا رد می‌شود.","A bill on the 31st can move to 30 Mehr or skip Mehr.")).foregroundStyle(.secondary)
             }
-            SettingsGroup(opt.t("مناسبت‌های ایران","Iranian observances")) {
+            SettingsGroup(opt.t("مناسبت‌ها","Observances")) {
                 Toggle(opt.t("نمایش نام مناسبت‌ها","Show occasion names"),isOn:$opt.names)
-                Toggle(opt.t("ملی و فرهنگی","National and cultural"),isOn:$opt.cultural).disabled(!opt.names)
-                Toggle(opt.t("دینی و مذهبی","Religious"),isOn:$opt.religious).disabled(!opt.names)
+                Toggle(opt.t("ملی و فرهنگی","National and cultural"),isOn:$opt.cultural)
+                    .disabled(!opt.names).opacity(opt.names ? 1 : 0.55)
+                Toggle(opt.t("دینی و مذهبی","Religious and lunar"),isOn:$opt.religious)
+                    .disabled(!opt.names).opacity(opt.names ? 1 : 0.55)
+                Toggle(opt.t("اصناف، مشاغل و استان‌ها","Professions and provincial"),isOn:$opt.professions)
+                    .disabled(!opt.names).opacity(opt.names ? 1 : 0.55)
+                Toggle(opt.t("جهانی و میلادی","International"),isOn:$opt.international)
+                    .disabled(!opt.names).opacity(opt.names ? 1 : 0.55)
             }
             SettingsGroup(opt.t("تعطیلات میلادی","Gregorian holiday regions")) {
                 Toggle(opt.t("منطقهٔ مک","Follow Mac region"),isOn:$opt.followRegion)

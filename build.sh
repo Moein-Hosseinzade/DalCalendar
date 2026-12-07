@@ -1,6 +1,9 @@
 #!/bin/zsh
 set -eu
 cd "${0:A:h}"
+if [[ -f developer_docs/iranian_observances_1406.xlsx && -f scripts/import_observances.py ]]; then
+    python3 scripts/import_observances.py
+fi
 mkdir -p build/module-cache
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 plugins="$DEVELOPER_DIR/Platforms/MacOSX.platform/Developer/usr/lib/swift/host/plugins"

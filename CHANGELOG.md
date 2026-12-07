@@ -2,6 +2,25 @@
 
 ---
 
+## 1.7.0 (build 65) — 2026-12-07
+
+### Added
+
+- **Expanded 4-Category Observances & Spreadsheet Importer (`Sources/ObservancesData.swift`, `scripts/import_observances.py`)**:
+  - Imported 133 curated observances from `developer_docs/iranian_observances_1406.xlsx` (cross-checked against the official 1406 UT calendar and `Roozegar.app`'s `Observations.json`), covering Persian cultural/national & ancient festivals (e.g., Yalda, Mehregan, Tirgan, Sadeh, Esfandegan, Chaharshanbe Suri, Student Day, Teachers' Day, Doctors' Day, Engineers' Day, Persian poets), religious/lunar observances, professions/provincial days, and international/Gregorian dates.
+  - Added two new Settings toggles under **Settings → Calendars → Observances** (`Controls.swift`, `Agenda.swift`) for **Professions and provincial** (`اصناف، مشاغل و استان‌ها`) and **International** (`جهانی و میلادی`) alongside National/Cultural and Religious/Lunar, with backwards-compatible `LocalBackup` fields.
+  - Added `scripts/import_observances.py` (with `--check` verification) and hooked it into `build.sh` so local builds automatically re-import modified spreadsheet records when `developer_docs/iranian_observances_1406.xlsx` is present.
+  - Extended `Tests/CalendarChecks.swift` to verify imported observances across all four categories and dynamic Chaharshanbe Suri calculation.
+
+### Modified
+
+- Refactored `occasions(_:)` in `Sources/CalendarModel.swift` and `holidayText` filtering in `Sources/Popover.swift` to evaluate `importedObservances` across solar, lunar, weekday-ordinal, Chaharshanbe Suri, and Gregorian schedules using `OccasionCategory`.
+- Updated `Tests/check.sh` to compile `Sources/ObservancesData.swift` alongside `Sources/CalendarModel.swift`.
+
+### Removed
+
+- Replaced the minimal hardcoded solar/lunar observance lookup tables in `Sources/CalendarModel.swift` with the spreadsheet-driven `importedObservances` table.
+
 ## 1.6.5 (build 64) — 2026-12-07
 
 ### Added

@@ -114,12 +114,20 @@ enum MenuBarDateFormat: String, CaseIterable, Codable {
     }
 }
 
+enum OccasionCategory: String, Equatable, CaseIterable {
+    case cultural
+    case religious
+    case professions
+    case international
+}
+
 struct Occasion: Equatable {
     let fa: String
     let en: String
-    var religious = false
+    var category: OccasionCategory = .cultural
     var holiday = true
     var estimated = false
+    var religious: Bool { category == .religious }
 }
 
 struct IranianHijriDate: Equatable {
@@ -183,77 +191,62 @@ private enum IranianHijri {
     }
 }
 
-private let lunarHolidayNames: [Int: (String, String)] = [
-    109: ("تاسوعا", "Tasua"),
-    110: ("عاشورا", "Ashura"),
-    220: ("اربعین", "Arbaeen"),
-    228: ("رحلت پیامبر و شهادت امام حسن", "Death of the Prophet and martyrdom of Imam Hasan"),
-    308: ("شهادت امام حسن عسکری", "Martyrdom of Imam Hasan al-Askari"),
-    317: ("ولادت پیامبر و امام جعفر صادق", "Birth of the Prophet and Imam Jafar al-Sadiq"),
-    603: ("شهادت حضرت فاطمه زهرا", "Martyrdom of Fatima"),
-    713: ("ولادت امام علی (ع) و روز پدر", "Birth of Imam Ali and Father's Day"),
-    727: ("مبعث پیامبر (ص)", "Mab’ath"),
-    815: ("نیمهٔ شعبان", "Birth of Imam Mahdi"),
-    921: ("شهادت امام علی", "Martyrdom of Imam Ali"),
-    1001: ("عید فطر", "Eid al-Fitr"),
-    1002: ("تعطیل عید فطر", "Eid al-Fitr holiday"),
-    1025: ("شهادت امام جعفر صادق", "Martyrdom of Imam Jafar al-Sadiq"),
-    1210: ("عید قربان", "Eid al-Adha"),
-    1218: ("عید غدیر", "Eid al-Ghadir")
-]
-
-private let lunarObservanceNames: [Int: (String, String)] = [
-    620: ("ولادت حضرت فاطمه زهرا و روز زن", "Birth of Fatima and Women's Day"),
-    725: ("شهادت امام موسی کاظم (ع)", "Martyrdom of Imam Musa al-Kazim")
-]
+private func observanceMatch(
+    _ schedule: ObservanceSchedule,
+    day: CivilDay,
+    persian: (month: Int, day: Int, weekday: Int),
+    lunar: IranianHijriDate
+) -> (matched: Bool, estimated: Bool) {
+    switch schedule {
+    case .solar(let month, let dayOfMonth):
+        return (persian.month == month && persian.day == dayOfMonth, false)
+    case .solarWeekday(let month, let weekday, let ordinal):
+        guard persian.month == month, persian.weekday == weekday else { return (false, false) }
+        if ordinal > 0 {
+            return (((persian.day - 1) / 7) + 1 == ordinal, false)
+        }
+        return (day.adding(7).parts(.persian).month != month, false)
+    case .chaharshanbeSuri:
+        guard persian.month == 12 else { return (false, false) }
+        let next = day.adding(1).parts(.persian)
+        let weekAfterNext = day.adding(8).parts(.persian)
+        return (next.month == 12 && next.weekday == 4 && weekAfterNext.month != 12, false)
+    case .lunar(let month, let dayOfMonth):
+        return (lunar.month == month && lunar.day == dayOfMonth, lunar.estimated)
+    case .lunarMonthEnd(let month):
+        return (lunar.month == month && lunar.day == lunar.monthLength, lunar.estimated)
+    case .lunarLastWeekday(let month, let weekday):
+        return (lunar.month == month && persian.weekday == weekday && lunar.day + 7 > lunar.monthLength, lunar.estimated)
+    case .gregorian(let month, let dayOfMonth):
+        return (day.month == month && day.day == dayOfMonth, false)
+    }
+}
 
 func occasions(_ day: CivilDay) -> [Occasion] {
     let p = day.parts(.persian)
     guard let month = p.month, let dayOfMonth = p.day, let weekday = p.weekday else { return [] }
-    var solarHolidays: [Occasion] = []
-    var solarObservances: [Occasion] = []
-    switch (month, dayOfMonth) {
-    case (1, 1), (1, 2), (1, 3), (1, 4):
-        solarHolidays.append(.init(fa: "نوروز", en: "Nowruz"))
-    case (1, 12):
-        solarHolidays.append(.init(fa: "روز جمهوری اسلامی", en: "Islamic Republic Day"))
-    case (1, 13):
-        solarHolidays.append(.init(fa: "روز طبیعت", en: "Nature Day"))
-    case (3, 14):
-        solarHolidays.append(.init(fa: "رحلت امام خمینی", en: "Death of Ayatollah Khomeini"))
-    case (3, 15):
-        solarHolidays.append(.init(fa: "قیام ۱۵ خرداد", en: "15 Khordad uprising"))
-    case (9, 9):
-        solarObservances.append(.init(fa: "روز جزایر سه‌گانهٔ خلیج فارس", en: "Persian Gulf Islands Day", holiday: false))
-    case (9, 30):
-        solarObservances.append(.init(fa: "شب یلدا", en: "Yalda Night", holiday: false))
-    case (11, 22):
-        solarHolidays.append(.init(fa: "پیروزی انقلاب اسلامی", en: "Revolution Day"))
-    case (12, 29):
-        solarHolidays.append(.init(fa: "ملی شدن صنعت نفت", en: "Oil Nationalization Day"))
-    default:
-        break
-    }
-
+    let persian = (month: month, day: dayOfMonth, weekday: weekday)
     let lunar = IranianHijri.date(for: day)
-    let lunarKey = lunar.month * 100 + lunar.day
-    var lunarOccasions: [Occasion] = []
-    if let name = lunarHolidayNames[lunarKey] {
-        lunarOccasions.append(.init(fa: name.0, en: name.1, religious: true, holiday: true, estimated: lunar.estimated))
-    }
-    // Martyrdom of Imam Reza falls on the last day of Safar (29 or 30 Safar).
-    if lunar.month == 2 && lunar.day == lunar.monthLength {
-        lunarOccasions.append(.init(fa: "شهادت امام رضا", en: "Martyrdom of Imam Reza", religious: true, holiday: true, estimated: lunar.estimated))
-    }
-    // Quds Day falls on the last Friday of Ramadan.
-    if lunar.month == 9 && weekday == 6 && lunar.day + 7 > lunar.monthLength {
-        lunarOccasions.append(.init(fa: "روز جهانی قدس", en: "Quds Day", religious: true, holiday: true, estimated: lunar.estimated))
-    }
-    if let name = lunarObservanceNames[lunarKey] {
-        lunarOccasions.append(.init(fa: name.0, en: name.1, religious: true, holiday: false, estimated: lunar.estimated))
-    }
 
-    return solarHolidays + lunarOccasions + solarObservances
+    var holidays: [Occasion] = []
+    var observances: [Occasion] = []
+    for record in importedObservances {
+        let result = observanceMatch(record.schedule, day: day, persian: persian, lunar: lunar)
+        guard result.matched else { continue }
+        let occasion = Occasion(
+            fa: record.fa,
+            en: record.en,
+            category: record.category,
+            holiday: record.holiday,
+            estimated: result.estimated
+        )
+        if record.holiday {
+            holidays.append(occasion)
+        } else {
+            observances.append(occasion)
+        }
+    }
+    return holidays + observances
 }
 
 struct RegionalHoliday {

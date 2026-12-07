@@ -7,7 +7,7 @@ mkdir -p build/module-cache
 compiler=(xcrun swiftc -module-cache-path build/module-cache -plugin-path "$plugins")
 sources=(Sources/*.swift)
 sources=("${(@)sources:#Sources/App.swift}")
-"$compiler[@]" Sources/CalendarModel.swift Tests/CalendarChecks.swift -o build/CalendarChecks
+"$compiler[@]" Sources/CalendarModel.swift Sources/ObservancesData.swift Tests/CalendarChecks.swift -o build/CalendarChecks
 build/CalendarChecks
 for check in AgendaChecks CheckpointRender PopupPlacementChecks DalCalendarChecks AppleSyncChecks WeatherChecks; do
     "$compiler[@]" "$sources[@]" "Tests/$check.swift" -o "build/$check"
