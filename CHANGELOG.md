@@ -2,6 +2,20 @@
 
 ---
 
+## 1.6.5 (build 64) — 2026-12-07
+
+### Added
+
+- No additions.
+
+### Modified
+
+- Maintenance test release to verify Sparkle Binary Delta (`.delta`) in-app updates from v1.6.4.
+
+### Removed
+
+- No removals.
+
 ## 1.6.4 (build 63) — 2026-12-07
 
 ### Added
