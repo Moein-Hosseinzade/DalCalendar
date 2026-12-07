@@ -1454,7 +1454,7 @@ struct Preferences: View {
                         .buttonStyle(.borderedProminent)
                     }
                     Button(opt.t("بررسی","Check")) { services.check(manual:true) }
-                        .disabled(!services.updatesEnabled || services.updateStatus == .checking || opt.checkpoint)
+                        .disabled(services.updateStatus == .checking || opt.checkpoint)
                 }
                 VStack(alignment:.leading,spacing:4) {
                     HStack(spacing:7) {
@@ -1487,9 +1487,10 @@ struct Preferences: View {
                     .disabled(opt.checkpoint)
                 if services.sparkleActive {
                     Toggle(opt.t("دریافت خودکار به‌روزرسانی‌ها","Download updates automatically"),isOn:Binding(
-                        get:{services.automaticDownloadsEnabled},
+                        get:{services.updatesEnabled && services.automaticDownloadsEnabled},
                         set:{services.setAutomaticDownloadsEnabled($0)}))
                         .disabled(!services.updatesEnabled || opt.checkpoint)
+                        .opacity(services.updatesEnabled ? 1 : 0.55)
                 }
                 Text(services.sparkleActive
                      ? opt.t("هنگام اجرا و روزی یک بار نسخه‌های جدید بررسی می‌شوند و در صورت وجود، فقط فایل‌های تغییریافته دریافت و نصب می‌شوند.",
@@ -1521,7 +1522,7 @@ struct Preferences: View {
         .toggleStyle(SettingsSwitchStyle())
     }
     private var updateStatusDotColor: Color? {
-        guard !opt.checkpoint, services.updatesEnabled else { return nil }
+        guard !opt.checkpoint else { return nil }
         switch services.updateStatus {
         case .available: return .red
         case .current: return .green
@@ -1531,10 +1532,12 @@ struct Preferences: View {
 
     private var updateStatusText: String {
         if opt.checkpoint { return opt.t("بررسی به‌روزرسانی در پیش‌نمایش غیرفعال است.","Update checks are disabled in preview.") }
-        if !services.updatesEnabled { return opt.t("بررسی به‌روزرسانی خاموش است.","Update checks are off.") }
         switch services.updateStatus {
-        case .idle: return opt.t("آمادهٔ بررسی نسخه‌های گیت‌هاب.","Ready to check GitHub Releases.")
-        case .checking: return opt.t("در حال بررسی گیت‌هاب…","Checking GitHub…")
+        case .idle:
+            return services.updatesEnabled
+                ? opt.t("آمادهٔ بررسی نسخه‌های گیت‌هاب.","Ready to check GitHub Releases.")
+                : opt.t("بررسی خودکار به‌روزرسانی خاموش است.","Automatic update checks are off.")
+        case .checking: return opt.t("در حال بررسی به‌روزرسانی…","Checking for updates…")
         case .available(let version):
             return services.sparkleActive
                 ? opt.t("نسخهٔ \(version) آمادهٔ نصب است.","Version \(version) is ready to install.")

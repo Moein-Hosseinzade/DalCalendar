@@ -11,6 +11,7 @@ import CoreText
     private var settingsWindow: NSWindow?
     private var updateWindow: NSWindow?
     private var releaseNotesWindow: NSWindow?
+    private var releaseNotesVersion: String?
     private var converter: NSWindow?
     private var editor: NSWindow?
     private let reminders = AgendaReminders.shared
@@ -78,7 +79,10 @@ import CoreText
             .dropFirst()
             .sink { [weak self] _ in
                 // Published properties emit before assignment.
-                DispatchQueue.main.async { self?.refreshStatus() }
+                DispatchQueue.main.async {
+                    self?.refreshStatus()
+                    self?.refreshWindowTitles()
+                }
             }
         popover.keepOpen = options.keepPopupOpen
         popupPreference = options.$keepPopupOpen.dropFirst().sink { [weak self] keep in
@@ -142,7 +146,7 @@ import CoreText
             ? options.t("نسخهٔ جدید موجود است","Update Available")
             : options.t("بررسی به‌روزرسانی","Check for Updates")
         let updateDot: NSImage? = updateAvailable ? Self.menuAmberDot() : nil
-        add(updateTitle,#selector(checkUpdates),enabled:updates.updatesEnabled && !checkpoint,image:updateDot)
+        add(updateTitle,#selector(checkUpdates),enabled:!checkpoint,image:updateDot)
         add(options.t("درباره","About"),#selector(showAbout))
         menu.addItem(.separator())
         add(options.t("خروج","Quit"),#selector(quit),key:"q")
@@ -271,6 +275,7 @@ import CoreText
     func showReleaseNotes(version: String) {
         guard !checkpoint else { return }
         releaseNotesWindow?.close()
+        releaseNotesVersion = version
         let window = fittedWindow(title:options.t("یادداشت‌های انتشار · \(version)","Release Notes · v\(version)"),width:460)
         window.level = .floating
         releaseNotesWindow = window
@@ -284,9 +289,20 @@ import CoreText
             onClose:{ [weak self] in
                 self?.releaseNotesWindow?.close()
                 self?.releaseNotesWindow = nil
+                self?.releaseNotesVersion = nil
             }
         )
         host(view,in:window)
+    }
+
+    private func refreshWindowTitles() {
+        settingsWindow?.title = options.t("تنظیمات DalCalendar","DalCalendar Settings")
+        updateWindow?.title = options.t("به‌روزرسانی DalCalendar","DalCalendar Update")
+        if let version = releaseNotesVersion {
+            releaseNotesWindow?.title = options.t("یادداشت‌های انتشار · \(version)","Release Notes · v\(version)")
+        }
+        converter?.title = options.t("تبدیل تاریخ","Convert Date")
+        editor?.title = options.t("کار و رویداد","Task or event")
     }
 
     func openConverter(_ day: CivilDay) {

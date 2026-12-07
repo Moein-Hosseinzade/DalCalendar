@@ -2,6 +2,24 @@
 
 ---
 
+## 1.6.2 (build 61) — 2026-12-07
+
+### Added
+
+- Added unit checks in `Tests/AgendaChecks.swift` for manual update-check allowance and automatic-download gating when automatic update checks are turned off.
+
+### Modified
+
+- **Reactive Window Titles on Language Change (`App.swift`)**:
+  - Updated open app windows (Settings, Update, Release Notes, Date Converter, and Task/Event Editor) to refresh their window titles immediately when switching between Persian and English.
+- **Manual Update Checks & Automatic Download Gating (`Controls.swift`, `SystemServices.swift`, `App.swift`)**:
+  - Kept the Settings **Check** button, menu-bar right-click **Check for Updates** action, GitHub fallback checker, and live update status indicators active for manual checks even when automatic update checks are turned off.
+  - Turned off and disabled Sparkle's **Download updates automatically** toggle (`SUAutomaticallyUpdate = false`) whenever **Check for updates** is disabled (including on launch if checks are already off) and dimmed the disabled row.
+
+### Removed
+
+- No removals.
+
 ## 1.6.1 (build 60) — 2026-12-07
 
 ### Added

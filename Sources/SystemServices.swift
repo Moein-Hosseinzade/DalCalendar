@@ -126,10 +126,18 @@ enum GitHubUpdateStatus: Equatable {
         }
     }
 
+    static func allowsUpdateCheck(updatesEnabled: Bool, manual: Bool) -> Bool {
+        updatesEnabled || manual
+    }
+
+    static func resolvedAutomaticDownloads(updatesEnabled: Bool, requested: Bool) -> Bool {
+        updatesEnabled && requested
+    }
+
     func check(manual: Bool = false) {
         #if DAL_SPARKLE
         if sparkleActive, let updater = sparkleUpdater {
-            guard updatesEnabled || manual else { return }
+            guard Self.allowsUpdateCheck(updatesEnabled:updatesEnabled,manual:manual) else { return }
             updateErrorDetail = nil
             if manual {
                 guard updater.canCheckForUpdates else {
@@ -148,7 +156,7 @@ enum GitHubUpdateStatus: Equatable {
     }
 
     private func checkGitHubFallback(manual: Bool) {
-        guard updatesEnabled, updateTask == nil else { return }
+        guard Self.allowsUpdateCheck(updatesEnabled:updatesEnabled,manual:manual), updateTask == nil else { return }
         updateErrorDetail = nil
         updateStatus = .checking
         updateTask = Task {
@@ -188,17 +196,22 @@ enum GitHubUpdateStatus: Equatable {
         #if DAL_SPARKLE
         if sparkleActive, let updater = sparkleUpdater {
             updater.automaticallyChecksForUpdates = enabled
-            automaticDownloadsEnabled = updater.automaticallyDownloadsUpdates
             if !enabled {
+                updater.automaticallyDownloadsUpdates = false
                 updateStatus = .idle
                 updateErrorDetail = nil
             }
+            automaticDownloadsEnabled = Self.resolvedAutomaticDownloads(
+                updatesEnabled:enabled,
+                requested:updater.automaticallyDownloadsUpdates
+            )
             return
         }
         #endif
         if enabled {
             startGitHubFallback()
         } else {
+            automaticDownloadsEnabled = false
             updateTimer?.invalidate()
             updateTimer = nil
             updateTask?.cancel()
@@ -212,10 +225,14 @@ enum GitHubUpdateStatus: Equatable {
     }
 
     func setAutomaticDownloadsEnabled(_ enabled: Bool) {
+        let effective = Self.resolvedAutomaticDownloads(updatesEnabled:updatesEnabled,requested:enabled)
         #if DAL_SPARKLE
         if sparkleActive, let updater = sparkleUpdater {
-            updater.automaticallyDownloadsUpdates = enabled
-            automaticDownloadsEnabled = updater.automaticallyDownloadsUpdates
+            updater.automaticallyDownloadsUpdates = effective
+            automaticDownloadsEnabled = Self.resolvedAutomaticDownloads(
+                updatesEnabled:updatesEnabled,
+                requested:updater.automaticallyDownloadsUpdates
+            )
             return
         }
         #endif
@@ -389,7 +406,13 @@ extension SystemServices: SPUUpdaterDelegate {
         sparkleUpdater = updater
         sparkleActive = true
         updatesEnabled = updater.automaticallyChecksForUpdates
-        automaticDownloadsEnabled = updater.automaticallyDownloadsUpdates
+        if !updatesEnabled && updater.automaticallyDownloadsUpdates {
+            updater.automaticallyDownloadsUpdates = false
+        }
+        automaticDownloadsEnabled = Self.resolvedAutomaticDownloads(
+            updatesEnabled:updatesEnabled,
+            requested:updater.automaticallyDownloadsUpdates
+        )
         lastUpdateCheck = updater.lastUpdateCheckDate
         if updatesEnabled {
             updater.checkForUpdatesInBackground()
