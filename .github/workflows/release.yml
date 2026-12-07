@@ -1,5 +1,11 @@
 name: Release DalCalendar
 
+# Required repository secrets for Sparkle Binary Delta Updates + persistent signing:
+#   SPARKLE_PRIVATE_KEY          - Ed25519 private key exported via Sparkle's `generate_keys -x`
+#   SIGNING_CERTIFICATE_P12      - Base64-encoded .p12 of your persistent code-signing certificate
+#   SIGNING_CERTIFICATE_PASSWORD - Password for the .p12 archive
+# Optional repository secret (if SUPublicEDKey is not committed in Info.plist):
+#   SPARKLE_PUBLIC_KEY           - Base64 Ed25519 public key
 on:
   push:
     tags:
@@ -33,6 +39,8 @@ jobs:
 
       - name: Validate release metadata
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Info.plist)
@@ -51,6 +59,14 @@ jobs:
             exit 1
           fi
 
+          if gh release download --pattern appcast.xml --output "$RUNNER_TEMP/previous-appcast.xml" 2>/dev/null; then
+            previous=$(sed -n 's:.*<sparkle\:version>\(.*\)</sparkle\:version>.*:\1:p' "$RUNNER_TEMP/previous-appcast.xml" | head -1)
+            if [[ -n "$previous" ]] && (( build <= previous )); then
+              echo "::error::CFBundleVersion ($build) must be greater than previous appcast version ($previous)."
+              exit 1
+            fi
+          fi
+
           expected="## $version (build $build) — "
           heading=$(awk '/^## / { print; exit }' CHANGELOG.md)
           if [[ "$heading" != "$expected"* ]]; then
@@ -62,33 +78,129 @@ jobs:
           grep -q '^### Added$' <<< "$latest_entry"
           grep -q '^### Modified$' <<< "$latest_entry"
           grep -q '^### Removed$' <<< "$latest_entry"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "BUILD=$build" >> "$GITHUB_ENV"
           echo "DMG_NAME=DalCalendar-$version-arm64.dmg" >> "$GITHUB_ENV"
+          echo "ZIP_NAME=DalCalendar-$version-arm64.zip" >> "$GITHUB_ENV"
           echo "DEVELOPER_DIR=$(xcode-select -p)" >> "$GITHUB_ENV"
+
+      - name: Import persistent code-signing certificate
+        shell: bash
+        env:
+          SIGNING_CERTIFICATE_P12: ${{ secrets.SIGNING_CERTIFICATE_P12 }}
+          SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.SIGNING_CERTIFICATE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$SIGNING_CERTIFICATE_P12" ]]; then
+            echo "::error::SIGNING_CERTIFICATE_P12 secret is missing. A persistent code-signing certificate is required so Sparkle updates preserve macOS permissions."
+            exit 1
+          fi
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          kc_pass=$(openssl rand -hex 16)
+          security create-keychain -p "$kc_pass" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$kc_pass" "$keychain"
+          printf '%s' "$SIGNING_CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/signing.p12"
+          security import "$RUNNER_TEMP/signing.p12" -k "$keychain" -P "$SIGNING_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          if sudo -n true 2>/dev/null; then
+            if openssl pkcs12 -in "$RUNNER_TEMP/signing.p12" -clcerts -nokeys -passin env:SIGNING_CERTIFICATE_PASSWORD -out "$RUNNER_TEMP/signing.cer" 2>/dev/null \
+               || openssl pkcs12 -legacy -in "$RUNNER_TEMP/signing.p12" -clcerts -nokeys -passin env:SIGNING_CERTIFICATE_PASSWORD -out "$RUNNER_TEMP/signing.cer" 2>/dev/null; then
+              sudo -n security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain "$RUNNER_TEMP/signing.cer"
+              rm -f "$RUNNER_TEMP/signing.cer"
+            fi
+          fi
+          rm -f "$RUNNER_TEMP/signing.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$kc_pass" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+
+          identity=$(security find-identity -p codesigning "$keychain" | sed -n 's/.*"\(.*\)".*/\1/p' | head -1)
+          if [[ -z "$identity" ]]; then
+            echo "::error::No valid code-signing identity found in SIGNING_CERTIFICATE_P12."
+            exit 1
+          fi
+          echo "CODESIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
 
       - name: Test and build for macOS 27
         shell: bash
+        env:
+          DAL_UPDATE_PUBLIC_KEY: ${{ secrets.SPARKLE_PUBLIC_KEY }}
         run: |
           set -euo pipefail
           test "$(uname -m)" = arm64
           [[ "$(xcrun --sdk macosx --show-sdk-version)" == 27.* ]]
           ./Tests/check.sh
           ./build.sh
+          pub_key=$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' build/DalCalendar.app/Contents/Info.plist 2>/dev/null || true)
+          if [[ -z "$pub_key" ]]; then
+            echo "::error::SUPublicEDKey is missing from Info.plist and SPARKLE_PUBLIC_KEY secret is not set."
+            exit 1
+          fi
 
-      - name: Verify disk image and bundled app
+      - name: Verify disk image, zip archive, and bundled app
         shell: bash
         run: |
           set -euo pipefail
           (cd build && shasum -a 256 -c "$DMG_NAME.sha256")
+          (cd build && shasum -a 256 -c "$ZIP_NAME.sha256")
           hdiutil verify "build/$DMG_NAME"
           mount="$(mktemp -d "$RUNNER_TEMP/dalcalendar-mount.XXXXXX")"
           hdiutil attach "build/$DMG_NAME" -readonly -nobrowse -mountpoint "$mount"
           trap 'hdiutil detach "$mount"' EXIT
-          codesign --verify --deep --strict "$mount/DalCalendar.app"
+          if ! verify_out=$(codesign --verify --deep --strict "$mount/DalCalendar.app" 2>&1); then
+            if [[ "$verify_out" == *"CSSMERR_TP_NOT_TRUSTED"* ]]; then
+              codesign -dvv "$mount/DalCalendar.app" 2>&1 | grep -Fq "Authority=$CODESIGN_IDENTITY"
+            else
+              echo "$verify_out" >&2
+              exit 1
+            fi
+          fi
+          test -d "$mount/DalCalendar.app/Contents/Frameworks/Sparkle.framework"
           xcrun lipo -verify_arch arm64 "$mount/DalCalendar.app/Contents/MacOS/DalCalendar"
           test "$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$mount/DalCalendar.app/Contents/Info.plist")" = 27.0
           test "$(readlink "$mount/Applications")" = /Applications
           test -f "$mount/install.txt"
           cmp Install.txt "$mount/install.txt"
+
+      - name: Generate Binary Delta updates and appcast.xml
+        shell: bash
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$SPARKLE_PRIVATE_KEY" ]]; then
+            echo "::error::SPARKLE_PRIVATE_KEY secret is missing."
+            exit 1
+          fi
+
+          stage="$RUNNER_TEMP/sparkle-stage"
+          mkdir -p "$stage"
+          cp "build/$ZIP_NAME" "$stage/$ZIP_NAME"
+
+          notes="$RUNNER_TEMP/release-notes.md"
+          gh api --paginate --slurp 'repos/{owner}/{repo}/releases?per_page=100' |
+            python3 scripts/release_notes.py "$RELEASE_TAG" CHANGELOG.md > "$notes"
+          cp "$notes" "$stage/${ZIP_NAME%.zip}.md"
+
+          prev_tags=$(gh release list --limit 10 --json tagName,isDraft,isPrerelease \
+            --jq '.[] | select(.isDraft == false and .isPrerelease == false) | .tagName' | head -5 || true)
+          for tag in $prev_tags; do
+            [[ "$tag" == "$RELEASE_TAG" ]] && continue
+            gh release download "$tag" --pattern 'DalCalendar-*-arm64.zip' --dir "$stage" 2>/dev/null || true
+          done
+
+          printf '%s' "$SPARKLE_PRIVATE_KEY" | build/Sparkle-2.10.1/bin/generate_appcast \
+            --ed-key-file - \
+            --maximum-versions 1 \
+            --maximum-deltas 5 \
+            --embed-release-notes \
+            --download-url-prefix "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/" \
+            --link "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${RELEASE_TAG}" \
+            -o "$stage/appcast.xml" \
+            "$stage"
+
+          xmllint --noout "$stage/appcast.xml"
+          ls -lh "$stage"/*.delta 2>/dev/null || echo "No prior .zip releases found for delta generation."
 
       - name: Publish verified release
         shell: bash
@@ -104,8 +216,7 @@ jobs:
           fi
 
           notes="$RUNNER_TEMP/release-notes.md"
-          gh api --paginate --slurp 'repos/{owner}/{repo}/releases?per_page=100' |
-            python3 scripts/release_notes.py "$RELEASE_TAG" CHANGELOG.md > "$notes"
+          stage="$RUNNER_TEMP/sparkle-stage"
 
           if [[ "$is_draft" != true ]]; then
             if gh api "repos/{owner}/{repo}/git/ref/tags/$RELEASE_TAG" >/dev/null 2>&1; then
@@ -117,10 +228,19 @@ jobs:
             fi
           fi
 
-          gh release upload "$RELEASE_TAG" --clobber "build/$DMG_NAME" "build/$DMG_NAME.sha256"
+          assets=("build/$DMG_NAME" "build/$DMG_NAME.sha256" "build/$ZIP_NAME" "build/$ZIP_NAME.sha256" "$stage/appcast.xml")
+          for delta in "$stage"/*.delta; do
+            [[ -f "$delta" ]] && assets+=("$delta")
+          done
+          gh release upload "$RELEASE_TAG" --clobber "${assets[@]}"
+
           downloaded=$(mktemp -d "$RUNNER_TEMP/dalcalendar-download.XXXXXX")
           gh release download "$RELEASE_TAG" --dir "$downloaded" \
-            --pattern "$DMG_NAME" --pattern "$DMG_NAME.sha256"
+            --pattern "$DMG_NAME" --pattern "$DMG_NAME.sha256" \
+            --pattern "$ZIP_NAME" --pattern "$ZIP_NAME.sha256" \
+            --pattern "appcast.xml"
           cmp "build/$DMG_NAME.sha256" "$downloaded/$DMG_NAME.sha256"
-          (cd "$downloaded" && shasum -a 256 -c "$DMG_NAME.sha256")
-          gh release edit "$RELEASE_TAG" --draft=false --notes-file "$notes"
+          cmp "build/$ZIP_NAME.sha256" "$downloaded/$ZIP_NAME.sha256"
+          cmp "$stage/appcast.xml" "$downloaded/appcast.xml"
+          (cd "$downloaded" && shasum -a 256 -c "$DMG_NAME.sha256" && shasum -a 256 -c "$ZIP_NAME.sha256")
+          gh release edit "$RELEASE_TAG" --draft=false --latest --notes-file "$notes"

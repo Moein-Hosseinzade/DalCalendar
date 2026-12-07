@@ -4,7 +4,7 @@ import Combine
 import CoreText
 
 @main
-@MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
+@MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let checkpoint = CommandLine.arguments.contains("--checkpoint")
     private var status: NSStatusItem!
     private let popover = MenuPopup()
@@ -52,6 +52,14 @@ import CoreText
             }
             SystemServices.shared.onUpdateAvailable = { [weak self] version in
                 self?.showUpdateAvailable(version)
+            }
+            SystemServices.shared.onDismissUpdateWindow = { [weak self] in
+                self?.closeUpdateWindow(notifyService:false)
+            }
+            SystemServices.shared.onFocusUpdateWindow = { [weak self] in
+                if let window = self?.updateWindow, window.isVisible {
+                    self?.show(window)
+                }
             }
             SystemServices.shared.start(); AppleCalendarSync.shared.start(agenda); WeatherService.shared.start(options:options)
         }
@@ -192,7 +200,14 @@ import CoreText
         if popover.isVisible { popover.dismiss(); return }
         guard let button = status.button else { return }
         popover.present(at:button,keepOpen:options.keepPopupOpen) { limit in
-            CalendarPanel(options,agenda,limit:limit,initialDay:nextSelection,about:{ self.openSettings(.about) },updates:{ self.openSettings(.updates) },convert:openConverter,prefs:{ self.openSettings(.general) },edit:openEditor)
+            CalendarPanel(options,agenda,limit:limit,initialDay:nextSelection,about:{ self.openSettings(.about) },updates:{
+                if case .available = SystemServices.shared.updateStatus {
+                    self.popover.dismiss()
+                    SystemServices.shared.presentAvailableUpdateIfNeeded()
+                } else {
+                    self.openSettings(.updates)
+                }
+            },convert:openConverter,prefs:{ self.openSettings(.general) },edit:openEditor)
         }
         if !checkpoint { WeatherService.shared.refreshIfNeeded() }
         nextSelection = nil
@@ -208,9 +223,13 @@ import CoreText
 
     func showUpdateAvailable(_ version: String) {
         guard !checkpoint else { return }
-        updateWindow?.close()
-        let window = fittedWindow(title:options.t("به‌روزرسانی DalCalendar","DalCalendar Update"),width:390)
+        if let existing = updateWindow, existing.isVisible {
+            show(existing)
+            return
+        }
+        let window = fittedWindow(title:options.t("به‌روزرسانی DalCalendar","DalCalendar Update"),width:400)
         window.level = .floating
+        window.delegate = self
         updateWindow = window
         let services = SystemServices.shared
         let view = UpdateAvailablePrompt(
@@ -223,19 +242,30 @@ import CoreText
                 SystemServices.shared.setPromptSkipped(skipped,for:version)
             },
             onOpenReleaseNotes:{ [weak self] in
-                self?.showReleaseNotes(version:version)
+                let targetVersion = SystemServices.shared.updateActivity?.version ?? version
+                self?.showReleaseNotes(version:targetVersion)
             },
-            onDownload:{ [weak self] in
-                NSWorkspace.shared.open(SystemServices.shared.latestReleaseURL)
-                self?.updateWindow?.close()
-                self?.updateWindow = nil
+            onDownload:{
+                SystemServices.shared.installOrDownloadUpdate()
             },
-            onLater:{ [weak self] in
-                self?.updateWindow?.close()
-                self?.updateWindow = nil
+            onLater:{ skipped in
+                SystemServices.shared.deferUpdate(skipVersion:skipped)
             }
         )
         host(view,in:window)
+    }
+
+    private func closeUpdateWindow(notifyService: Bool) {
+        guard let window = updateWindow else { return }
+        updateWindow = nil
+        if !notifyService { window.delegate = nil }
+        window.close()
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow, window === updateWindow else { return }
+        updateWindow = nil
+        SystemServices.shared.handleUpdateWindowClosed()
     }
 
     func showReleaseNotes(version: String) {

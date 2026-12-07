@@ -173,6 +173,29 @@ import Foundation
         let releaseInfo = GitHubUpdateStatus.releaseInfo(data:releasePayload,statusCode:200)
         precondition(releaseInfo?.version == "0.16.0" && releaseInfo?.notes.contains("Changes since v0.15.5:") == true)
         precondition(releaseInfo?.url.absoluteString == "https://github.com/mrkheradmand/DalCalendar/releases/tag/v0.16.0")
+        let interaction = UpdateInteractionSession()
+        var recordedChoices: [UpdateUserChoice] = []
+        interaction.setChoiceHandler { recordedChoices.append($0) }
+        precondition(interaction.hasPendingChoice && !interaction.hasPendingCancel)
+        precondition(interaction.respond(.install) == true)
+        precondition(interaction.respond(.dismiss) == false)
+        precondition(recordedChoices == [.install] && !interaction.hasPendingChoice)
+        interaction.setChoiceHandler { recordedChoices.append($0) }
+        interaction.handleWindowClosed()
+        precondition(recordedChoices == [.install, .dismiss] && !interaction.hasPendingChoice)
+        var cancelledCount = 0
+        interaction.setCancelHandler { cancelledCount += 1 }
+        interaction.handleWindowClosed()
+        interaction.handleWindowClosed()
+        precondition(cancelledCount == 1 && !interaction.hasPendingCancel)
+        let htmlNotes = "<h2>Changes</h2><ul><li>Fixed &amp; improved <code>delta</code> updates</li><li>Faster startup</li></ul>"
+        let normalizedNotes = UpdateReleaseNotesParser.normalize(htmlNotes)
+        precondition(normalizedNotes.contains("## Changes"))
+        precondition(normalizedNotes.contains("- Fixed & improved `delta` updates"))
+        precondition(normalizedNotes.contains("- Faster startup"))
+        let plainNotes = "## Added\n- Binary delta updates"
+        precondition(UpdateReleaseNotesParser.normalize(plainNotes) == plainNotes)
+        precondition(UpdateReleaseNotesParser.formatBytes(1_048_576,persian:true).contains("۱"))
         precondition(FastTimeInput.hourRows(afternoon:false) == [[0,1,2,3,4,5],[6,7,8,9,10,11]])
         precondition(FastTimeInput.hourRows(afternoon:true) == [[12,13,14,15,16,17],[18,19,20,21,22,23]])
         precondition(FastTimeInput.parseHour("00") == 0 && FastTimeInput.parseHour("23") == 23)

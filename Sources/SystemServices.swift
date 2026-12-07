@@ -1,5 +1,9 @@
 import SwiftUI
+import AppKit
 import ServiceManagement
+#if DAL_SPARKLE
+import Sparkle
+#endif
 
 struct GitHubReleaseInfo: Equatable {
     let version: String
@@ -49,7 +53,7 @@ enum GitHubUpdateStatus: Equatable {
     }
 }
 
-@MainActor final class SystemServices: ObservableObject {
+@MainActor final class SystemServices: NSObject, ObservableObject {
     static let shared = SystemServices()
     nonisolated static let releasesURL = URL(string:"https://github.com/mrkheradmand/DalCalendar/releases")!
     private static let latestReleaseURL = URL(string:"https://api.github.com/repos/mrkheradmand/DalCalendar/releases/latest")!
@@ -59,14 +63,28 @@ enum GitHubUpdateStatus: Equatable {
     @Published var loginStatus = SMAppService.mainApp.status
     @Published var errorText: String?
     @Published private(set) var updatesEnabled = UserDefaults.standard.object(forKey:updatePreference) as? Bool ?? true
+    @Published private(set) var automaticDownloadsEnabled = false
+    @Published private(set) var sparkleActive = false
     @Published private(set) var updateStatus: GitHubUpdateStatus = .idle
+    @Published private(set) var updateActivity: UpdateActivity?
+    @Published private(set) var updateErrorDetail: String?
     @Published private(set) var lastUpdateCheck: Date?
     @Published private(set) var latestReleaseNotes = ""
     @Published private(set) var latestReleaseURL = SystemServices.releasesURL
+
+    let interaction = UpdateInteractionSession()
     var onUpdateAvailable: ((String) -> Void)?
+    var onDismissUpdateWindow: (() -> Void)?
+    var onFocusUpdateWindow: (() -> Void)?
+
     private var lastPromptedVersion: String?
     private var updateTimer: Timer?
     private var updateTask: Task<Void,Never>?
+
+    #if DAL_SPARKLE
+    private var sparkleDriver: SparkleUserDriver?
+    private var sparkleUpdater: SPUUpdater?
+    #endif
 
     var skippedPromptVersion: String? {
         UserDefaults.standard.string(forKey:Self.skippedPromptVersionKey)
@@ -92,6 +110,15 @@ enum GitHubUpdateStatus: Equatable {
     }
 
     func start() {
+        #if DAL_SPARKLE
+        if startSparkleIfConfigured() {
+            return
+        }
+        #endif
+        startGitHubFallback()
+    }
+
+    private func startGitHubFallback() {
         guard updatesEnabled, updateTimer == nil else { return }
         check(manual:false)
         updateTimer = Timer.scheduledTimer(withTimeInterval:86400,repeats:true) { [weak self] _ in
@@ -100,7 +127,29 @@ enum GitHubUpdateStatus: Equatable {
     }
 
     func check(manual: Bool = false) {
+        #if DAL_SPARKLE
+        if sparkleActive, let updater = sparkleUpdater {
+            guard updatesEnabled || manual else { return }
+            updateErrorDetail = nil
+            if manual {
+                guard updater.canCheckForUpdates else {
+                    focusUpdateWindow()
+                    return
+                }
+                updateStatus = .checking
+                updater.checkForUpdates()
+            } else if updater.automaticallyChecksForUpdates, !updater.sessionInProgress {
+                updater.checkForUpdatesInBackground()
+            }
+            return
+        }
+        #endif
+        checkGitHubFallback(manual:manual)
+    }
+
+    private func checkGitHubFallback(manual: Bool) {
         guard updatesEnabled, updateTask == nil else { return }
+        updateErrorDetail = nil
         updateStatus = .checking
         updateTask = Task {
             let result: GitHubUpdateStatus
@@ -127,6 +176,7 @@ enum GitHubUpdateStatus: Equatable {
                                                lastPromptedVersion:lastPromptedVersion,
                                                skippedVersion:skippedPromptVersion) {
                 lastPromptedVersion = version
+                updateActivity = .available(version:version,infoOnly:true,alreadyDownloaded:false)
                 onUpdateAvailable?(version)
             }
         }
@@ -135,17 +185,103 @@ enum GitHubUpdateStatus: Equatable {
     func setUpdatesEnabled(_ enabled: Bool) {
         updatesEnabled = enabled
         UserDefaults.standard.set(enabled,forKey:Self.updatePreference)
+        #if DAL_SPARKLE
+        if sparkleActive, let updater = sparkleUpdater {
+            updater.automaticallyChecksForUpdates = enabled
+            automaticDownloadsEnabled = updater.automaticallyDownloadsUpdates
+            if !enabled {
+                updateStatus = .idle
+                updateErrorDetail = nil
+            }
+            return
+        }
+        #endif
         if enabled {
-            start()
+            startGitHubFallback()
         } else {
             updateTimer?.invalidate()
             updateTimer = nil
             updateTask?.cancel()
             updateTask = nil
             updateStatus = .idle
+            updateActivity = nil
+            updateErrorDetail = nil
             lastUpdateCheck = nil
             lastPromptedVersion = nil
         }
+    }
+
+    func setAutomaticDownloadsEnabled(_ enabled: Bool) {
+        #if DAL_SPARKLE
+        if sparkleActive, let updater = sparkleUpdater {
+            updater.automaticallyDownloadsUpdates = enabled
+            automaticDownloadsEnabled = updater.automaticallyDownloadsUpdates
+            return
+        }
+        #endif
+        automaticDownloadsEnabled = false
+    }
+
+    func installOrDownloadUpdate() {
+        if case .available(_, let infoOnly, _) = updateActivity, infoOnly {
+            NSWorkspace.shared.open(latestReleaseURL)
+            _ = interaction.respond(.dismiss)
+            updateActivity = nil
+            onDismissUpdateWindow?()
+            return
+        }
+        if sparkleActive {
+            if !interaction.respond(.install) {
+                check(manual:true)
+            }
+        } else {
+            NSWorkspace.shared.open(latestReleaseURL)
+            updateActivity = nil
+            onDismissUpdateWindow?()
+        }
+    }
+
+    func deferUpdate(skipVersion: Bool) {
+        if let version = updateActivity?.version {
+            setPromptSkipped(skipVersion,for:version)
+        }
+        if sparkleActive {
+            _ = interaction.respond(skipVersion ? .skip : .dismiss)
+        }
+        updateActivity = nil
+        onDismissUpdateWindow?()
+    }
+
+    func cancelUpdateDownload() {
+        if interaction.cancel() {
+            updateActivity = nil
+            if updateStatus == .checking { updateStatus = .idle }
+            onDismissUpdateWindow?()
+        }
+    }
+
+    func handleUpdateWindowClosed() {
+        interaction.handleWindowClosed()
+        updateActivity = nil
+    }
+
+    func presentAvailableUpdateIfNeeded() {
+        if let activity = updateActivity {
+            onUpdateAvailable?(activity.version)
+            return
+        }
+        if case .available(let version) = updateStatus {
+            if sparkleActive {
+                check(manual:true)
+            } else {
+                updateActivity = .available(version:version,infoOnly:true,alreadyDownloaded:false)
+                onUpdateAvailable?(version)
+            }
+        }
+    }
+
+    func focusUpdateWindow() {
+        onFocusUpdateWindow?()
     }
 
     func login(_ enable: Bool) {
@@ -163,4 +299,129 @@ enum GitHubUpdateStatus: Equatable {
     var version: String {
         "\(shortVersion) (\(Bundle.main.object(forInfoDictionaryKey:"CFBundleVersion") ?? "—"))"
     }
+
+    // MARK: - Sparkle Driver Callbacks
+
+    func handleSparkleCheckingStarted() {
+        updateErrorDetail = nil
+        updateStatus = .checking
+    }
+
+    func handleSparkleUpdateFound(
+        version: String,
+        notes: String,
+        infoURL: URL,
+        infoOnly: Bool,
+        alreadyDownloaded: Bool,
+        userInitiated: Bool
+    ) {
+        updateErrorDetail = nil
+        latestReleaseNotes = notes
+        latestReleaseURL = infoURL
+        updateStatus = .available(version)
+        updateActivity = .available(version:version,infoOnly:infoOnly,alreadyDownloaded:alreadyDownloaded)
+        #if DAL_SPARKLE
+        lastUpdateCheck = sparkleUpdater?.lastUpdateCheckDate ?? Date()
+        #endif
+        onUpdateAvailable?(version)
+    }
+
+    func handleSparkleReleaseNotes(_ notes: String) {
+        if !notes.isEmpty {
+            latestReleaseNotes = notes
+        }
+    }
+
+    func handleSparkleNoUpdateFound() {
+        updateErrorDetail = nil
+        updateStatus = .current
+        updateActivity = nil
+        #if DAL_SPARKLE
+        lastUpdateCheck = sparkleUpdater?.lastUpdateCheckDate ?? Date()
+        #endif
+        onDismissUpdateWindow?()
+    }
+
+    func handleSparkleError(_ message: String) {
+        updateErrorDetail = message
+        updateStatus = .failed
+        updateActivity = nil
+        #if DAL_SPARKLE
+        lastUpdateCheck = sparkleUpdater?.lastUpdateCheckDate ?? Date()
+        #endif
+        onDismissUpdateWindow?()
+    }
+
+    func handleSparkleActivity(_ activity: UpdateActivity) {
+        updateErrorDetail = nil
+        updateActivity = activity
+        onUpdateAvailable?(activity.version)
+    }
+
+    func handleSparkleDismissed() {
+        updateActivity = nil
+        if updateStatus == .checking { updateStatus = .idle }
+        onDismissUpdateWindow?()
+    }
 }
+
+#if DAL_SPARKLE
+extension SystemServices: SPUUpdaterDelegate {
+    private func startSparkleIfConfigured() -> Bool {
+        guard sparkleUpdater == nil else { return sparkleActive }
+        let publicKey = (Bundle.main.object(forInfoDictionaryKey:"SUPublicEDKey") as? String)?
+            .trimmingCharacters(in:.whitespacesAndNewlines) ?? ""
+        guard !publicKey.isEmpty else { return false }
+
+        let driver = SparkleUserDriver(services:self)
+        let updater = SPUUpdater(
+            hostBundle:.main,
+            applicationBundle:.main,
+            userDriver:driver,
+            delegate:self
+        )
+        do {
+            try updater.start()
+        } catch {
+            return false
+        }
+        sparkleDriver = driver
+        sparkleUpdater = updater
+        sparkleActive = true
+        updatesEnabled = updater.automaticallyChecksForUpdates
+        automaticDownloadsEnabled = updater.automaticallyDownloadsUpdates
+        lastUpdateCheck = updater.lastUpdateCheckDate
+        if updatesEnabled {
+            updater.checkForUpdatesInBackground()
+        }
+        return true
+    }
+
+    func feedURLString(for updater: SPUUpdater) -> String? {
+        if let override = ProcessInfo.processInfo.environment["DAL_UPDATE_FEED"]?
+            .trimmingCharacters(in:.whitespacesAndNewlines),
+           !override.isEmpty {
+            return override
+        }
+        return nil
+    }
+
+    func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
+        let version = item.displayVersionString
+        let notes = UpdateReleaseNotesParser.normalize(item.itemDescription ?? "")
+        if !notes.isEmpty { latestReleaseNotes = notes }
+        if let url = item.infoURL { latestReleaseURL = url }
+        updateStatus = .available(version)
+        lastUpdateCheck = updater.lastUpdateCheckDate ?? Date()
+    }
+
+    func updaterDidNotFindUpdate(_ updater: SPUUpdater, error: any Error) {
+        updateStatus = .current
+        lastUpdateCheck = updater.lastUpdateCheckDate ?? Date()
+    }
+
+    func updater(_ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: (any Error)?) {
+        lastUpdateCheck = updater.lastUpdateCheckDate ?? Date()
+    }
+}
+#endif

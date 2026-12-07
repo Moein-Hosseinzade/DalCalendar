@@ -1445,6 +1445,14 @@ struct Preferences: View {
                             .font(vaz(12)).foregroundStyle(.secondary)
                     }
                     Spacer()
+                    if case .available = services.updateStatus, !opt.checkpoint {
+                        Button(services.sparkleActive
+                               ? opt.t("نصب نسخهٔ جدید","Install Update")
+                               : opt.t("دریافت نسخهٔ جدید","Download Update")) {
+                            services.presentAvailableUpdateIfNeeded()
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
                     Button(opt.t("بررسی","Check")) { services.check(manual:true) }
                         .disabled(!services.updatesEnabled || services.updateStatus == .checking || opt.checkpoint)
                 }
@@ -1461,6 +1469,9 @@ struct Preferences: View {
                             ProgressView().controlSize(.small).accessibilityHidden(true)
                         }
                     }
+                    if let detail = services.updateErrorDetail, !detail.isEmpty, services.updateStatus == .failed {
+                        Text(detail).font(vaz(11)).foregroundStyle(.secondary).lineLimit(2)
+                    }
                     if let lastCheck = services.lastUpdateCheck {
                         let format = Date.FormatStyle(date:.abbreviated,time:.standard,
                             locale:Locale(identifier:opt.fa ? "fa_IR" : "en_US"))
@@ -1474,8 +1485,17 @@ struct Preferences: View {
                     get:{services.updatesEnabled},
                     set:{services.setUpdatesEnabled($0)}))
                     .disabled(opt.checkpoint)
-                Text(opt.t("هنگام اجرا و روزی یک بار نسخه‌های گیت‌هاب بررسی می‌شوند. برای توقف بررسی‌ها این گزینه را خاموش کنید.",
-                           "Check GitHub for new releases at launch and once a day. Turn this off to stop update checks."))
+                if services.sparkleActive {
+                    Toggle(opt.t("دریافت خودکار به‌روزرسانی‌ها","Download updates automatically"),isOn:Binding(
+                        get:{services.automaticDownloadsEnabled},
+                        set:{services.setAutomaticDownloadsEnabled($0)}))
+                        .disabled(!services.updatesEnabled || opt.checkpoint)
+                }
+                Text(services.sparkleActive
+                     ? opt.t("هنگام اجرا و روزی یک بار نسخه‌های جدید بررسی می‌شوند و در صورت وجود، فقط فایل‌های تغییریافته دریافت و نصب می‌شوند.",
+                             "Check for new releases at launch and once a day. Only changed app files are downloaded and installed in place.")
+                     : opt.t("هنگام اجرا و روزی یک بار نسخه‌های گیت‌هاب بررسی می‌شوند. برای توقف بررسی‌ها این گزینه را خاموش کنید.",
+                             "Check GitHub for new releases at launch and once a day. Turn this off to stop update checks."))
                     .font(vaz(12)).foregroundStyle(.secondary)
             }
         case .about:
@@ -1516,8 +1536,10 @@ struct Preferences: View {
         case .idle: return opt.t("آمادهٔ بررسی نسخه‌های گیت‌هاب.","Ready to check GitHub Releases.")
         case .checking: return opt.t("در حال بررسی گیت‌هاب…","Checking GitHub…")
         case .available(let version):
-            return opt.t("نسخهٔ \(version) موجود است. آن را از گیت‌هاب دریافت کنید.",
-                         "Version \(version) is available. Download it from GitHub Releases.")
+            return services.sparkleActive
+                ? opt.t("نسخهٔ \(version) آمادهٔ نصب است.","Version \(version) is ready to install.")
+                : opt.t("نسخهٔ \(version) موجود است. آن را از گیت‌هاب دریافت کنید.",
+                        "Version \(version) is available. Download it from GitHub Releases.")
         case .current: return opt.t("آخرین نسخه نصب است.","You’re up to date.")
         case .noRelease: return opt.t("نسخهٔ عمومی در گیت‌هاب یافت نشد.","No public release was found on GitHub.")
         case .failed: return opt.t("بررسی گیت‌هاب ممکن نبود. دوباره تلاش کنید.","Couldn’t check GitHub. Try again.")
@@ -1641,6 +1663,7 @@ enum CalendarExport {
 
 struct UpdateAvailablePrompt: View {
     @ObservedObject var opt: Options
+    @ObservedObject private var services = SystemServices.shared
     let availableVersion: String
     let installedVersion: String
     @State private var dontShowAgain: Bool
@@ -1648,7 +1671,7 @@ struct UpdateAvailablePrompt: View {
     let onToggleSkip: (Bool) -> Void
     let onOpenReleaseNotes: () -> Void
     let onDownload: () -> Void
-    let onLater: () -> Void
+    let onLater: (Bool) -> Void
 
     init(
         opt: Options,
@@ -1659,7 +1682,7 @@ struct UpdateAvailablePrompt: View {
         onToggleSkip: @escaping (Bool) -> Void,
         onOpenReleaseNotes: @escaping () -> Void,
         onDownload: @escaping () -> Void,
-        onLater: @escaping () -> Void
+        onLater: @escaping (Bool) -> Void
     ) {
         self.opt = opt
         self.availableVersion = availableVersion
@@ -1672,8 +1695,31 @@ struct UpdateAvailablePrompt: View {
         self.onLater = onLater
     }
 
+    private var activeActivity: UpdateActivity {
+        services.updateActivity ?? .available(
+            version:availableVersion,
+            infoOnly:!services.sparkleActive,
+            alreadyDownloaded:false
+        )
+    }
+
     var body: some View {
-        FittedWindow(width:390,bodyLimit:360,spacing:14,inset:20,onSize:onSize) {
+        FittedWindow(width:400,bodyLimit:360,spacing:14,inset:20,onSize:onSize) {
+            headerContent
+        } fields: {
+            bodyContent
+                .frame(maxWidth:.infinity,alignment:.leading)
+        } footer: {
+            footerContent
+        }
+        .background(Color(nsColor:.windowBackgroundColor))
+        .font(vaz(13))
+        .environment(\.layoutDirection,opt.fa ? .rightToLeft : .leftToRight)
+    }
+
+    @ViewBuilder private var headerContent: some View {
+        switch activeActivity {
+        case .available(let version, let infoOnly, let alreadyDownloaded):
             HStack(spacing:12) {
                 appIcon
                     .overlay(alignment:.topTrailing) {
@@ -1686,17 +1732,70 @@ struct UpdateAvailablePrompt: View {
                 VStack(alignment:.leading,spacing:2) {
                     Text(opt.t("نسخهٔ جدید موجود است","Update Available"))
                         .font(vaz(17,bold:true))
-                    Text(opt.t("نسخهٔ \(availableVersion) آمادهٔ دریافت است","Version \(availableVersion) is ready to download"))
+                    Text(alreadyDownloaded
+                         ? opt.t("نسخهٔ \(version) دریافت شده و آمادهٔ نصب است","Version \(version) is downloaded and ready to install")
+                         : (infoOnly
+                            ? opt.t("نسخهٔ \(version) آمادهٔ دریافت است","Version \(version) is ready to download")
+                            : opt.t("نسخهٔ \(version) آمادهٔ نصب است","Version \(version) is ready to install")))
                         .font(vaz(12)).foregroundStyle(.secondary)
                 }
                 Spacer(minLength:0)
             }
-        } fields: {
+        case .downloading(let version, _, _):
+            HStack(spacing:12) {
+                appIcon
+                VStack(alignment:.leading,spacing:2) {
+                    Text(opt.t("در حال دریافت به‌روزرسانی","Downloading Update"))
+                        .font(vaz(17,bold:true))
+                    Text(opt.t("نسخهٔ \(version)","Version \(version)"))
+                        .font(vaz(12)).foregroundStyle(.secondary)
+                }
+                Spacer(minLength:0)
+            }
+        case .extracting(let version, _):
+            HStack(spacing:12) {
+                appIcon
+                VStack(alignment:.leading,spacing:2) {
+                    Text(opt.t("در حال اعمال به‌روزرسانی","Applying Update"))
+                        .font(vaz(17,bold:true))
+                    Text(opt.t("نسخهٔ \(version)","Version \(version)"))
+                        .font(vaz(12)).foregroundStyle(.secondary)
+                }
+                Spacer(minLength:0)
+            }
+        case .readyToInstall(let version):
+            HStack(spacing:12) {
+                appIcon
+                VStack(alignment:.leading,spacing:2) {
+                    Text(opt.t("آمادهٔ نصب و راه‌اندازی مجدد","Ready to Install & Relaunch"))
+                        .font(vaz(17,bold:true))
+                    Text(opt.t("نسخهٔ \(version)","Version \(version)"))
+                        .font(vaz(12)).foregroundStyle(.secondary)
+                }
+                Spacer(minLength:0)
+            }
+        case .installing(let version):
+            HStack(spacing:12) {
+                appIcon
+                VStack(alignment:.leading,spacing:2) {
+                    Text(opt.t("در حال نصب به‌روزرسانی…","Installing Update…"))
+                        .font(vaz(17,bold:true))
+                    Text(opt.t("نسخهٔ \(version)","Version \(version)"))
+                        .font(vaz(12)).foregroundStyle(.secondary)
+                }
+                Spacer(minLength:0)
+            }
+        }
+    }
+
+    @ViewBuilder private var bodyContent: some View {
+        switch activeActivity {
+        case .available(let version, _, let alreadyDownloaded):
             VStack(alignment:.leading,spacing:12) {
                 VStack(alignment:.leading,spacing:8) {
                     Text(opt.t(
-                        "نسخهٔ \(availableVersion) از DalCalendar منتشر شده است. نسخهٔ نصب‌شدهٔ شما \(installedVersion) است.",
-                        "DalCalendar \(availableVersion) is now available. You currently have \(installedVersion) installed."
+                        "نسخهٔ \(version) از DalCalendar منتشر شده است. نسخهٔ نصب‌شدهٔ شما \(installedVersion) است.",
+                        "DalCalendar \(version) is now available. You currently have \(installedVersion) installed."
                     ))
                     .font(vaz(13))
                     .foregroundStyle(.secondary)
@@ -1720,27 +1819,95 @@ struct UpdateAvailablePrompt: View {
                     }
                 }
 
-                Divider().opacity(0.5)
+                if !alreadyDownloaded {
+                    Divider().opacity(0.5)
 
-                Toggle(opt.t("تا نسخهٔ بعدی این پنجره را نشان نده","Don’t show again until the next update"),isOn:$dontShowAgain)
-                    .toggleStyle(.checkbox)
-                    .font(vaz(12))
-                    .onChange(of:dontShowAgain) { _, skipped in onToggleSkip(skipped) }
+                    Toggle(opt.t("تا نسخهٔ بعدی این پنجره را نشان نده","Don’t show again until the next update"),isOn:$dontShowAgain)
+                        .toggleStyle(.checkbox)
+                        .font(vaz(12))
+                        .onChange(of:dontShowAgain) { _, skipped in onToggleSkip(skipped) }
+                }
             }
-            .frame(maxWidth:.infinity,alignment:.leading)
-        } footer: {
+        case .downloading(_, let received, let expected):
+            VStack(alignment:.leading,spacing:8) {
+                if expected > 0 {
+                    ProgressView(value:min(Double(received) / Double(expected),1.0))
+                        .progressViewStyle(.linear)
+                    let got = UpdateReleaseNotesParser.formatBytes(received,persian:opt.fa)
+                    let total = UpdateReleaseNotesParser.formatBytes(expected,persian:opt.fa)
+                    Text(opt.t("\(got) از \(total)","\(got) of \(total)"))
+                        .font(vaz(12)).foregroundStyle(.secondary).monospacedDigit()
+                } else {
+                    ProgressView().progressViewStyle(.linear)
+                    Text(opt.t("در حال اتصال به سرور…","Connecting…"))
+                        .font(vaz(12)).foregroundStyle(.secondary)
+                }
+            }
+        case .extracting(_, let progress):
+            VStack(alignment:.leading,spacing:8) {
+                if progress > 0 {
+                    ProgressView(value:min(max(progress,0),1)).progressViewStyle(.linear)
+                } else {
+                    ProgressView().progressViewStyle(.linear)
+                }
+                Text(opt.t("در حال اعمال فایل‌های تغییریافته و بررسی امضا…","Patching changed app files and verifying signature…"))
+                    .font(vaz(12)).foregroundStyle(.secondary)
+            }
+        case .readyToInstall(let version):
+            Text(opt.t(
+                "نسخهٔ \(version) آمادهٔ نصب است. برای تکمیل به‌روزرسانی، DalCalendar بسته و دوباره باز می‌شود.",
+                "Version \(version) is ready to install. DalCalendar will quit and reopen to finish updating."
+            ))
+            .font(vaz(13))
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal:false,vertical:true)
+        case .installing:
+            HStack(spacing:10) {
+                ProgressView().controlSize(.small)
+                Text(opt.t("DalCalendar تا لحظاتی دیگر دوباره باز می‌شود.","DalCalendar will relaunch shortly."))
+                    .font(vaz(13)).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    @ViewBuilder private var footerContent: some View {
+        switch activeActivity {
+        case .available(_, let infoOnly, let alreadyDownloaded):
             HStack(spacing:8) {
                 Spacer()
-                Button(opt.t("بعداً","Later"),action:onLater)
+                Button(opt.t("بعداً","Later")) { onLater(dontShowAgain) }
                     .keyboardShortcut(.cancelAction)
-                Button(opt.t("دریافت نسخهٔ جدید","Download Update"),action:onDownload)
+                Button(alreadyDownloaded
+                       ? opt.t("نصب و راه‌اندازی مجدد","Install & Relaunch")
+                       : (infoOnly
+                          ? opt.t("دریافت نسخهٔ جدید","Download Update")
+                          : opt.t("نصب به‌روزرسانی","Install Update")),
+                       action:onDownload)
+                    .buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.defaultAction)
+            }
+        case .downloading:
+            HStack(spacing:8) {
+                Spacer()
+                Button(opt.t("لغو","Cancel")) { services.cancelUpdateDownload() }
+                    .keyboardShortcut(.cancelAction)
+            }
+        case .extracting, .installing:
+            HStack(spacing:8) {
+                Spacer()
+                Text(opt.t("لطفاً صبر کنید…","Please wait…"))
+                    .font(vaz(12)).foregroundStyle(.secondary)
+            }
+        case .readyToInstall:
+            HStack(spacing:8) {
+                Spacer()
+                Button(opt.t("بعداً","Later")) { onLater(false) }
+                    .keyboardShortcut(.cancelAction)
+                Button(opt.t("نصب و راه‌اندازی مجدد","Install & Relaunch"),action:onDownload)
                     .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.defaultAction)
             }
         }
-        .background(Color(nsColor:.windowBackgroundColor))
-        .font(vaz(13))
-        .environment(\.layoutDirection,opt.fa ? .rightToLeft : .leftToRight)
     }
 
     private var appIcon: some View {

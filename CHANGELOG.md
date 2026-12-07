@@ -2,6 +2,28 @@
 
 ---
 
+## 1.6.0 (build 59) — 2026-12-07
+
+### Added
+
+- **Sparkle 2 Binary Delta In-App Updates (`SparkleUserDriver.swift`, `SystemServices.swift`, `Info.plist`)**:
+  - Embedded `Sparkle.framework` (2.10.1) so DalCalendar downloads, verifies (Ed25519 + code signature), patches, and installs updates in place without re-downloading unchanged app resources (`Sparkle.framework`, Vazirmatn fonts, app icon).
+  - Implemented a custom bilingual (Persian / English, RTL-aware) `SPUUserDriver` driving multi-stage floating update UI (Update Available, Downloading with localized byte progress and Cancel, Patching/Extracting, Ready to Install & Relaunch, and Installing) with safe reply-once callback handling on window close.
+  - Added an optional **Download updates automatically** toggle and inline **Install Update** button in **Settings → Updates** (`Controls.swift`).
+  - Added unit tests in `Tests/AgendaChecks.swift` covering `UpdateInteractionSession` reply/cancel semantics and `UpdateReleaseNotesParser` HTML-to-Markdown normalization and Persian byte formatting.
+- **Persistent Code Signing & Automated Delta Release Pipeline (`build.sh`, `.github/workflows/release.yml`)**:
+  - Updated `build.sh` to download and SHA-256 verify Sparkle 2.10.1, sign nested Sparkle XPC/helper binaries inside-out with a persistent signing certificate (`DalCalendar Code Signing`), and output both `.zip` (for Sparkle / deltas) and `.dmg` artifacts with `.sha256` checksums.
+  - Extended `.github/workflows/release.yml` to import the persistent `.p12` code-signing certificate, validate monotonic `CFBundleVersion`, fetch up to 5 prior `.zip` releases, generate signed Binary Delta (`.delta`) patches and `appcast.xml` via `generate_appcast`, and publish all verified release assets.
+
+### Modified
+
+- Updated `SystemServices.swift`, `App.swift`, and `Controls.swift` to route menu-bar, header badge, and Settings update actions through Sparkle when `SUPublicEDKey` is configured while retaining GitHub Releases API checks as a fallback.
+- Synchronized the version banner in `README.md`.
+
+### Removed
+
+- No removals.
+
 ## 1.5.1 (build 58) — 2026-12-05
 
 ### Added
