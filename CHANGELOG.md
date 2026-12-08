@@ -2,6 +2,23 @@
 
 ---
 
+## 1.8.1 (build 68) — 2026-12-08
+
+### Added
+
+- No additions.
+
+### Modified
+
+- **macOS WidgetKit Extension Startup Fix (`build.sh`, `WidgetSources/Info.plist`)**:
+  - Set the `DalCalendarWidget.appex` binary entry point to `_NSExtensionMain` (`-Xlinker -e -Xlinker _NSExtensionMain`), enabled `-application-extension` / `-Xlinker -application_extension`, and linked `AppKit` (`-Xlinker -needed_framework -Xlinker AppKit`) so `ExtensionFoundation.ExtensionMain.shared` initializes cleanly before `WidgetBundle.main()` when `chronod` queries widget descriptors.
+  - Added `CFBundleSupportedPlatforms` (`MacOSX`), `DTPlatformName`, `DTPlatformVersion`, and `DTSDKName` to `WidgetSources/Info.plist` so all 20 widgets appear reliably in the macOS Widget Gallery (`Edit Widgets…`) and Notification Center.
+  - Switched shared widget storage (`Sources/WidgetSnapshot.swift`, `WidgetSources/Widget.entitlements`) from `~/Library/Group Containers/` to `~/Library/Application Support/local.jey.DalCalendar/` using `com.apple.security.temporary-exception.files.home-relative-path.read-write`, avoiding macOS System Policy denials on self-signed builds without a provisioning profile so live agenda, weather, and interactive task toggles sync immediately.
+
+### Removed
+
+- No removals.
+
 ## 1.8.0 (build 67) — 2026-12-08
 
 ### Added

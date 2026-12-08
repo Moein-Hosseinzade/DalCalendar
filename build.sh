@@ -78,6 +78,10 @@ widget_other_sources=("${(@)widget_sources:#WidgetSources/WidgetIntents.swift}")
 xcrun swiftc \
     -D DAL_WIDGET_EXTENSION \
     -module-name DalCalendarWidget \
+    -application-extension \
+    -Xlinker -application_extension \
+    -Xlinker -e -Xlinker _NSExtensionMain \
+    -Xlinker -needed_framework -Xlinker AppKit \
     -plugin-path "$plugins" \
     -parse-as-library \
     -module-cache-path build/module-cache \
@@ -86,6 +90,7 @@ xcrun swiftc \
     -framework WidgetKit \
     -framework SwiftUI \
     -framework AppIntents \
+    -framework AppKit \
     "${widget_shared[@]}" \
     "${widget_sources[@]}" \
     -o "$widget_contents/MacOS/DalCalendarWidget"

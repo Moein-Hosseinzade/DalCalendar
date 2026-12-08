@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import SwiftUI
 #if canImport(WidgetKit)
@@ -204,13 +205,17 @@ struct WidgetPendingAction: Codable, Equatable, Sendable {
 }
 
 enum WidgetSharedStore {
-    static func containerURL(override: URL? = nil) -> URL {
-        if let override { return override }
-        if let groupURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: WidgetConstants.appGroupID) {
-            return groupURL
+    private static func realUserHomeURL() -> URL {
+        if let pw = getpwuid(getuid()), let dir = pw.pointee.pw_dir {
+            return URL(fileURLWithPath: String(cString: dir), isDirectory: true)
         }
         return FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Group Containers/\(WidgetConstants.appGroupID)", isDirectory: true)
+    }
+
+    static func containerURL(override: URL? = nil) -> URL {
+        if let override { return override }
+        return realUserHomeURL()
+            .appendingPathComponent("Library/Application Support/local.jey.DalCalendar", isDirectory: true)
     }
 
     private static func snapshotURL(base: URL?) -> URL {

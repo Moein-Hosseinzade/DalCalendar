@@ -17,9 +17,19 @@
     <key>CFBundlePackageType</key>
     <string>XPC!</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.8.0</string>
+    <string>1.8.1</string>
+    <key>CFBundleSupportedPlatforms</key>
+    <array>
+        <string>MacOSX</string>
+    </array>
     <key>CFBundleVersion</key>
-    <string>67</string>
+    <string>68</string>
+    <key>DTPlatformName</key>
+    <string>macosx</string>
+    <key>DTPlatformVersion</key>
+    <string>27.2</string>
+    <key>DTSDKName</key>
+    <string>macosx27.2</string>
     <key>LSMinimumSystemVersion</key>
     <string>27.0</string>
     <key>ATSApplicationFontsPath</key>
