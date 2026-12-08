@@ -2,6 +2,22 @@
 
 ---
 
+## 1.7.1 (build 66) — 2026-12-08
+
+### Added
+
+- No additions.
+
+### Modified
+
+- **Multi-Line Observances & Agenda Item Titles (`Popover.swift`)**:
+  - Rendered each observance on its own wrapped line instead of joining onto a single truncated line.
+  - Removed single-line truncation and fixed row height on agenda event and task titles so long names wrap cleanly across lines with top-aligned indicators and timestamps.
+
+### Removed
+
+- No removals.
+
 ## 1.7.0 (build 65) — 2026-12-07
 
 ### Added

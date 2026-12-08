@@ -54,7 +54,10 @@ import SwiftUI
 
             let p = MenuPopupPlacement(button:CGRect(x:screen.midX,y:screen.maxY,width:28,height:24),visible:screen)
             let limit = p.availableHeight - p.pointerHeight
-            for n in 0..<35 { a.put(AgendaItem(title:"Agenda item \(n)",date:day)) }
+            for n in 0..<35 {
+                let title = n == 0 ? "Very long agenda event title that wraps across multiple lines without truncation in the calendar popup" : "Agenda item \(n)"
+                a.put(AgendaItem(title:title,date:day))
+            }
             let actual = CalendarPanel(o,a,limit:limit,initialDay:day,prefs:{},edit:{_ in})
             let renderer = ImageRenderer(content:actual.fixedSize())
             guard let size = renderer.cgImage else { preconditionFailure("Could not render busy agenda") }

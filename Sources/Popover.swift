@@ -58,11 +58,11 @@ struct CalendarPanel: View {
         return agenda.overdue(before:today,zone:opt.zone)
     }
     var tomorrow: [AgendaItem] { selected == today ? agenda.on(today.adding(1),opt.zone) : [] }
-    var holidayText: String {
+    var holidayItems: [String] {
         let regional = regionalHolidays(selected,regions:opt.regions).map { (opt.fa ? $0.fa : $0.en) + " (" + $0.region + ")" }
         let iranian = occasions(selected).filter { opt.shows($0) }
             .map { (opt.fa ? $0.fa : $0.en) + ($0.estimated ? opt.t(" · پیش‌بینی‌شده"," · Estimated") : "") }
-        return (iranian + regional).joined(separator:" · ")
+        return iranian + regional
     }
     var body: some View {
         VStack(spacing: 0) {
@@ -366,9 +366,18 @@ struct CalendarPanel: View {
     }
     var agendaContent: some View {
         VStack(alignment:.leading,spacing:3) {
-            if !holidayText.isEmpty {
-                Text(holidayText).font(vaz(12)).foregroundStyle(.secondary).lineLimit(1)
-                    .help(holidayText).padding(.vertical,3)
+            if !holidayItems.isEmpty {
+                VStack(alignment:.leading,spacing:2) {
+                    ForEach(Array(holidayItems.enumerated()),id:\.offset) { _, item in
+                        Text(item)
+                            .font(vaz(12))
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal:false,vertical:true)
+                            .frame(maxWidth:.infinity,alignment:.leading)
+                    }
+                }
+                .padding(.vertical,3)
             }
             HStack {
                 if !rows.isEmpty { Text(selected == today ? opt.t("امروز","Today") : opt.t("برنامهٔ روز","Agenda")).font(vaz(12,bold:true)) }
@@ -405,24 +414,28 @@ struct CalendarPanel: View {
         }.padding(.horizontal,8)
     }
     func row(_ item: AgendaItem) -> some View {
-        HStack(spacing:8) {
+        HStack(alignment:.top,spacing:8) {
             if item.kind == .event {
-                Capsule().fill(item.apple?.color ?? Color.blue).frame(width:3,height:19).accessibilityHidden(true)
+                Capsule().fill(item.apple?.color ?? Color.blue).frame(width:3,height:19).padding(.top,1).accessibilityHidden(true)
             } else if let color = item.apple?.color {
-                Circle().fill(color).frame(width:6,height:6).accessibilityHidden(true)
+                Circle().fill(color).frame(width:6,height:6).padding(.top,7).accessibilityHidden(true)
             }
             if item.kind == .task {
                 Button {
                     agenda.toggleDone(item)
                 } label:{ Image(systemName:item.done ? "checkmark.circle.fill" : "circle") }
-                .buttonStyle(.plain).accessibilityLabel(opt.t("تغییر وضعیت کار","Toggle task completion"))
+                .buttonStyle(.plain).padding(.top,2).accessibilityLabel(opt.t("تغییر وضعیت کار","Toggle task completion"))
             } else if let start = item.start {
                 Text(start.formatted(Date.FormatStyle(date:.omitted,time:.shortened,locale:Locale(identifier:opt.fa ? "fa_IR" : "en_US"),timeZone:opt.zone)))
-                    .font(vaz(11)).foregroundStyle(.secondary)
-            } else { Text(opt.t("تمام‌روز","All day")).font(vaz(11)).foregroundStyle(.secondary) }
+                    .font(vaz(11)).foregroundStyle(.secondary).padding(.top,2).fixedSize()
+            } else { Text(opt.t("تمام‌روز","All day")).font(vaz(11)).foregroundStyle(.secondary).padding(.top,2).fixedSize() }
             Button { edit(item) } label:{
-                Text(item.title).strikethrough(item.done).lineLimit(1).frame(maxWidth:.infinity,alignment:.leading)
+                Text(item.title)
+                    .strikethrough(item.done)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal:false,vertical:true)
+                    .frame(maxWidth:.infinity,alignment:.leading)
             }.buttonStyle(.plain)
-        }.frame(height:27)
+        }.padding(.vertical,3).frame(minHeight:27)
     }
 }
