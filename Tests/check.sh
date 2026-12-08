@@ -9,11 +9,17 @@ sources=(Sources/*.swift)
 sources=("${(@)sources:#Sources/App.swift}")
 "$compiler[@]" Sources/CalendarModel.swift Sources/ObservancesData.swift Tests/CalendarChecks.swift -o build/CalendarChecks
 build/CalendarChecks
-for check in AgendaChecks CheckpointRender PopupPlacementChecks DalCalendarChecks AppleSyncChecks WeatherChecks; do
-    "$compiler[@]" "$sources[@]" "Tests/$check.swift" -o "build/$check"
+for check in AgendaChecks CheckpointRender PopupPlacementChecks DalCalendarChecks AppleSyncChecks WeatherChecks WidgetChecks; do
+    "$compiler[@]" -framework WidgetKit "$sources[@]" "Tests/$check.swift" -o "build/$check"
     if [[ $check == CheckpointRender ]]; then
         "build/$check" build/Checkpoint.png
     else
         "build/$check"
     fi
 done
+widget_views=(WidgetSources/*.swift)
+widget_views=("${(@)widget_views:#WidgetSources/DalCalendarWidgetBundle.swift}")
+"$compiler[@]" -D DAL_WIDGET_EXTENSION -framework WidgetKit -framework SwiftUI -framework AppIntents \
+    Sources/CalendarModel.swift Sources/ObservancesData.swift Sources/CountdownColor.swift Sources/WidgetSnapshot.swift \
+    "$widget_views[@]" Tests/WidgetRenderChecks.swift -o build/WidgetRenderChecks
+build/WidgetRenderChecks

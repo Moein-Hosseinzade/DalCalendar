@@ -1,0 +1,138 @@
+import AppKit
+import Foundation
+import SwiftUI
+import WidgetKit
+
+@main
+@MainActor
+struct WidgetRenderChecks {
+    static func main() {
+        let today = CivilDay(2026, 12, 1)
+        let zone = TimeZone(identifier: "Asia/Tehran")!
+        let cal = CivilDay.calendar(.gregorian, zone)
+        let now = cal.date(from: DateComponents(year: 2026, month: 12, day: 1, hour: 14, minute: 18))!
+        func at(_ h: Int, _ m: Int, day: CivilDay = today) -> Date {
+            cal.date(from: DateComponents(year: day.year, month: day.month, day: day.day, hour: h, minute: m))!
+        }
+
+        let longFa = "جلسه بسیار طولانی هماهنگی تیم طراحی و بررسی کامل تمام ویجت‌های دسکتاپ مک برای نسخه ۱.۸ با متن اضافه جهت تست برش دقیق بدون تداخل"
+        let longEn = "Extremely long English event and task title designed to verify single-line tail truncation with zero overlap against trailing metadata badges"
+
+        for fa in [true, false] {
+            let titleA = fa ? longFa : longEn
+            var items: [WidgetAgendaItem] = [
+                WidgetAgendaItem(
+                    id: UUID(), rowID: "e0", kind: .event, title: titleA,
+                    day: today, occurrenceDay: nil, start: nil, duration: nil,
+                    done: false, colorHex: 0x0087FF, sourceLabel: fa ? "تقویم کاری گوگل" : "Work Calendar (Google)", isApple: true
+                ),
+                WidgetAgendaItem(
+                    id: UUID(), rowID: "e1", kind: .event, title: titleA,
+                    day: today, occurrenceDay: nil, start: at(15, 0), duration: 3600,
+                    done: false, colorHex: 0x10B981, sourceLabel: fa ? "کاری" : "Work", isApple: true
+                ),
+                WidgetAgendaItem(
+                    id: UUID(), rowID: "e2", kind: .event, title: titleA,
+                    day: today, occurrenceDay: nil, start: at(18, 30), duration: 3600,
+                    done: false, colorHex: 0x8B5CF6, sourceLabel: "iCloud", isApple: true
+                )
+            ]
+            for i in 1...8 {
+                items.append(
+                    WidgetAgendaItem(
+                        id: UUID(), rowID: "t\(i)", kind: .task, title: "\(i). \(titleA)",
+                        day: today, occurrenceDay: nil, start: nil, duration: nil,
+                        done: i == 8, colorHex: nil, sourceLabel: fa ? "یادآور مک" : "Reminders", isApple: i % 2 == 0
+                    )
+                )
+            }
+            items.append(
+                WidgetAgendaItem(
+                    id: UUID(), rowID: "tom1", kind: .event, title: titleA,
+                    day: today.adding(1), occurrenceDay: nil, start: at(9, 0, day: today.adding(1)), duration: 3600,
+                    done: false, colorHex: 0x8B5CF6, sourceLabel: "iCloud", isApple: true
+                )
+            )
+
+            let overdue = [
+                WidgetAgendaItem(
+                    id: UUID(), rowID: "ov1", kind: .task, title: titleA,
+                    day: today.adding(-2), occurrenceDay: nil, start: nil, duration: nil,
+                    done: false, colorHex: nil, sourceLabel: fa ? "محلی" : "Local", isApple: false
+                ),
+                WidgetAgendaItem(
+                    id: UUID(), rowID: "ov2", kind: .task, title: titleA,
+                    day: today.adding(-4), occurrenceDay: nil, start: nil, duration: nil,
+                    done: false, colorHex: nil, sourceLabel: fa ? "یادآور" : "Reminders", isApple: true
+                )
+            ]
+
+            let snap = WidgetSnapshot(
+                version: 1,
+                generatedAt: now,
+                fa: fa,
+                persianPrimary: fa,
+                secondary: true,
+                timeZoneID: "Asia/Tehran",
+                countdownColor: .cobalt,
+                darkCountdownCard: false,
+                darkMonthGrid: false,
+                showOccasionNames: true,
+                showReligious: true,
+                showCultural: true,
+                showProfessions: true,
+                showInternational: true,
+                regions: ["US", "CA"],
+                weatherEnabled: true,
+                weather: WidgetWeatherData(
+                    temperatureCelsius: 12,
+                    conditionRaw: "clearDay",
+                    cityFa: "تهران",
+                    cityEn: "Tehran",
+                    useFahrenheit: false,
+                    fetchedAt: now
+                ),
+                items: items,
+                overdue: overdue
+            )
+            let entry = DalWidgetEntry(date: now, snapshot: snap, uiState: WidgetUIState(dayISO: today.iso, monthOffset: 0, agendaPage: 0))
+
+            let specs: [(String, CGSize, AnyView)] = [
+                ("01", CGSize(width: 170, height: 170), AnyView(TodayGlassTileView(entry: entry))),
+                ("02", CGSize(width: 170, height: 170), AnyView(NowruzCountdownRingView(entry: entry))),
+                ("03", CGSize(width: 170, height: 170), AnyView(DualDateFlipWeatherView(entry: entry))),
+                ("04", CGSize(width: 364, height: 170), AnyView(TodayAgendaSplitView(entry: entry))),
+                ("05", CGSize(width: 364, height: 170), AnyView(CompactMonthMiniGridView(entry: entry))),
+                ("06", CGSize(width: 364, height: 170), AnyView(UpNextNowruzStripView(entry: entry))),
+                ("07", CGSize(width: 364, height: 170), AnyView(HolidaysHorizonView(entry: entry))),
+                ("08", CGSize(width: 364, height: 382), AnyView(FullDualCalendarMonthlyView(entry: entry))),
+                ("09", CGSize(width: 364, height: 382), AnyView(AgendaCommandCenterView(entry: entry))),
+                ("10", CGSize(width: 756, height: 382), AnyView(PanoramicDesktopBoardView(entry: entry))),
+                ("11", CGSize(width: 170, height: 170), AnyView(TearOffCalendarPosterView(entry: entry))),
+                ("12", CGSize(width: 170, height: 170), AnyView(FocusedTaskChecklistView(entry: entry))),
+                ("13", CGSize(width: 170, height: 170), AnyView(WeatherDualTimeTileView(entry: entry))),
+                ("14", CGSize(width: 364, height: 170), AnyView(WeekStripAgendaView(entry: entry))),
+                ("15", CGSize(width: 364, height: 170), AnyView(WorldClocksDualBarView(entry: entry))),
+                ("16", CGSize(width: 364, height: 170), AnyView(PersianSeasonsMilestonesView(entry: entry))),
+                ("17", CGSize(width: 364, height: 170), AnyView(QuickActionsOverdueRadarView(entry: entry))),
+                ("18", CGSize(width: 364, height: 382), AnyView(DualMonthPlannerView(entry: entry))),
+                ("19", CGSize(width: 364, height: 382), AnyView(DailyTimeBlockingView(entry: entry))),
+                ("20", CGSize(width: 756, height: 382), AnyView(YearGlancePaginatedBoardView(entry: entry)))
+            ]
+
+            for (name, size, view) in specs {
+                let framed = view
+                    .frame(width: size.width, height: size.height)
+                    .clipped()
+                let renderer = ImageRenderer(content: framed)
+                renderer.scale = 1.0
+                guard let cg = renderer.cgImage else {
+                    fatalError("Widget \(name) (fa=\(fa)) failed to render")
+                }
+                precondition(cg.width == Int(size.width) && cg.height == Int(size.height),
+                             "Widget \(name) (fa=\(fa)) rendered \(cg.width)x\(cg.height), expected \(Int(size.width))x\(Int(size.height))")
+            }
+        }
+        print("WidgetRenderChecks passed (all 20 widgets rendered cleanly in FA & EN with long titles)")
+    }
+}

@@ -8,7 +8,7 @@ See what’s on today, plan a recurring task, or convert a date without opening 
 
 *Product mockup based on the DalCalendar interface.*
 
-**Version 1.7.1 · build 66**
+**Version 1.8.0 · build 67**
 
 Requires **macOS 27 or later** on an **Apple silicon Mac**.
 
@@ -62,6 +62,7 @@ Go to **Settings → General** and **Settings → Calendars**. The menu-bar prev
 - **27 standard time zones.** Choose **Follow Mac** or pick from 27 IANA time zones (including **Tehran**, **UTC**, North America, Europe, Middle East/Asia, Oceania, and South America) with live DST-aware UTC offsets. The active time zone drives Today, the menu-bar date, countdown, event times, and reminders.
 - **Language, appearance, popup behavior, and startup.** Choose **Follow Mac**, **Persian (RTL)**, or **English (LTR)**; **Follow Mac**, **Light**, or **Dark** appearance; toggle **Keep popup open when clicking outside**; and enable **Open DalCalendar at login** under **Settings → General**.
 - **Optional weather badge.** Under **Settings → Weather**, enable the compact left-header weather badge (off by default), pick a city using the live bilingual search bar (233 built-in cities plus online search), choose **°C / °F**, select from 5 free weather sources (**Open-Meteo**, **MET Norway**, **wttr.in**, **OpenWeatherMap**, and **WeatherAPI.com**), and set the refresh interval (**30 minutes** default). Whenever an app update is available, the update icon automatically replaces the weather badge.
+- **20 macOS Desktop & Notification Center widgets.** Right-click the macOS desktop (or open Notification Center) → **Edit Widgets…** → **DalCalendar** to place Small, Medium, Large, and Extra Large Persian/Gregorian calendar, Nowruz countdown, weather, world clock, holidays, time-blocking, and interactive checkable agenda widgets.
 
 ## Convert a date
 

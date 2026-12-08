@@ -21,6 +21,9 @@ import CoreText
     private var lastIndicator: (style: MenuBarAgendaIndicator, summary: AgendaIndicatorSummary, persian: Bool)?
     private var statusPreferences: AnyCancellable?
     private var popupPreference: AnyCancellable?
+    private var widgetSyncCancellables = Set<AnyCancellable>()
+    private var widgetMutationObserver: NSObjectProtocol?
+    private var widgetSyncWorkItem: DispatchWorkItem?
     private var nextSelection: CivilDay?
     private lazy var options = Options(checkpoint:checkpoint)
     private lazy var agenda: Agenda = {
@@ -72,8 +75,33 @@ import CoreText
             guard let self else { return }
             self.refreshStatus()
             self.reminders.refresh(self.agenda,options:self.options)
+            self.scheduleWidgetSync()
         }
         refreshStatus()
+        if !checkpoint {
+            options.objectWillChange
+                .sink { [weak self] _ in
+                    DispatchQueue.main.async { self?.scheduleWidgetSync() }
+                }
+                .store(in: &widgetSyncCancellables)
+            WeatherService.shared.$snapshot
+                .dropFirst()
+                .sink { [weak self] _ in
+                    DispatchQueue.main.async { self?.scheduleWidgetSync() }
+                }
+                .store(in: &widgetSyncCancellables)
+            widgetMutationObserver = DistributedNotificationCenter.default().addObserver(
+                forName: WidgetConstants.mutationNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    self?.processWidgetPendingActions()
+                }
+            }
+            processWidgetPendingActions()
+            scheduleWidgetSync(immediate: true)
+        }
         statusPreferences = options.$menuBarDateFormat.combineLatest(options.$persianPrimary,options.$timeZoneID,options.$menuBarAgendaIndicator)
             .combineLatest(options.$language)
             .dropFirst()
@@ -88,12 +116,71 @@ import CoreText
         popupPreference = options.$keepPopupOpen.dropFirst().sink { [weak self] keep in
             DispatchQueue.main.async { self?.popover.keepOpen = keep }
         }
-        clock = Timer.scheduledTimer(withTimeInterval:15,repeats:true) { [weak self] _ in MainActor.assumeIsolated { self?.refreshStatus() } }
+        clock = Timer.scheduledTimer(withTimeInterval:15,repeats:true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.processWidgetPendingActions()
+                self?.refreshStatus()
+            }
+        }
         if checkpoint || CommandLine.arguments.contains("--open") { DispatchQueue.main.async { self.toggle() } }
+    }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls {
+            guard let link = WidgetDeepLink.parse(url) else { continue }
+            handleWidgetDeepLink(link)
+        }
+    }
+
+    private func handleWidgetDeepLink(_ link: WidgetDeepLink) {
+        switch link {
+        case .today:
+            nextSelection = options.today
+            if popover.isVisible { popover.dismiss() }
+            toggle()
+        case .day(let day):
+            nextSelection = day
+            if popover.isVisible { popover.dismiss() }
+            toggle()
+        case .newItem(let kind, let day):
+            var draft = AgendaItem(date: day ?? options.today)
+            draft.kind = kind == .event ? .event : .task
+            openEditor(draft)
+        case .convert(let day):
+            openConverter(day ?? options.today)
+        }
+    }
+
+    private func processWidgetPendingActions() {
+        guard !checkpoint else { return }
+        if WidgetSnapshotSync.applyPendingActions(to: agenda, options: options) > 0 {
+            scheduleWidgetSync(immediate: true)
+        }
+    }
+
+    private func scheduleWidgetSync(immediate: Bool = false) {
+        guard !checkpoint else { return }
+        widgetSyncWorkItem?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                WidgetSnapshotSync.publish(
+                    options: self.options,
+                    agenda: self.agenda,
+                    weatherSnapshot: WeatherService.shared.snapshot
+                )
+            }
+        }
+        widgetSyncWorkItem = work
+        if immediate {
+            work.perform()
+        } else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: work)
+        }
     }
     func refreshStatus() {
         if reminderDay != options.today || reminderZone != options.zone.identifier {
-            reminderDay = options.today; reminderZone = options.zone.identifier; reminders.refresh(agenda,options:options)
+            reminderDay = options.today; reminderZone = options.zone.identifier; reminders.refresh(agenda,options:options); scheduleWidgetSync()
         }
         guard let button = status.button else { return }
         let value = options.menuBarDate

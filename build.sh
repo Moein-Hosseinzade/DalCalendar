@@ -45,6 +45,7 @@ xcrun swiftc \
     -D DAL_SPARKLE \
     -F "$sparkle_dir" \
     -framework Sparkle \
+    -framework WidgetKit \
     -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
     -plugin-path "$plugins" \
     -parse-as-library \
@@ -53,6 +54,76 @@ xcrun swiftc \
     -target arm64-apple-macos27.0 \
     Sources/*.swift \
     -o "$app/MacOS/DalCalendar"
+
+# Build embedded macOS WidgetKit extension (.appex) with AppIntents metadata
+widget_appex="$app/PlugIns/DalCalendarWidget.appex"
+widget_contents="$widget_appex/Contents"
+mkdir -p "$widget_contents/MacOS" "$widget_contents/Resources/Fonts"
+cp Resources/Fonts/Vazirmatn-Regular.ttf Resources/Fonts/Vazirmatn-Bold.ttf "$widget_contents/Resources/Fonts/"
+cp WidgetSources/Info.plist "$widget_contents/Info.plist"
+app_version=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Info.plist)
+app_build=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" Info.plist)
+/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $app_version" "$widget_contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $app_build" "$widget_contents/Info.plist"
+
+widget_shared=(
+    Sources/CalendarModel.swift
+    Sources/ObservancesData.swift
+    Sources/CountdownColor.swift
+    Sources/WidgetSnapshot.swift
+)
+widget_sources=(WidgetSources/*.swift)
+widget_other_sources=("${(@)widget_sources:#WidgetSources/WidgetIntents.swift}")
+
+xcrun swiftc \
+    -D DAL_WIDGET_EXTENSION \
+    -module-name DalCalendarWidget \
+    -plugin-path "$plugins" \
+    -parse-as-library \
+    -module-cache-path build/module-cache \
+    -O \
+    -target arm64-apple-macos27.0 \
+    -framework WidgetKit \
+    -framework SwiftUI \
+    -framework AppIntents \
+    "${widget_shared[@]}" \
+    "${widget_sources[@]}" \
+    -o "$widget_contents/MacOS/DalCalendarWidget"
+
+toolchain="$DEVELOPER_DIR/Toolchains/XcodeDefault.xctoolchain"
+sdk_root=$(xcrun --show-sdk-path)
+meta_tmp="$stage/widget-meta"
+mkdir -p "$meta_tmp"
+python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); json.dump(d["constValueProtocols"], open(sys.argv[2], "w"))' \
+    "$toolchain/usr/share/swift/SwiftConstantValues/AppIntents.json" \
+    "$meta_tmp/protocols.json"
+xcrun swift-frontend -frontend -typecheck \
+    -D DAL_WIDGET_EXTENSION \
+    -module-name DalCalendarWidget \
+    -plugin-path "$plugins" \
+    -parse-as-library \
+    -module-cache-path build/module-cache \
+    -target arm64-apple-macos27.0 \
+    -sdk "$sdk_root" \
+    -const-gather-protocols-file "$meta_tmp/protocols.json" \
+    -primary-file WidgetSources/WidgetIntents.swift \
+    "${widget_shared[@]}" \
+    "${widget_other_sources[@]}" \
+    -emit-const-values-path "$meta_tmp/WidgetIntents.swiftconstvalues"
+printf "%s\n" "$PWD/WidgetSources/WidgetIntents.swift" > "$meta_tmp/sources.txt"
+printf "%s\n" "$meta_tmp/WidgetIntents.swiftconstvalues" > "$meta_tmp/constvals.txt"
+"$toolchain/usr/bin/appintentsmetadataprocessor" \
+    --output "$widget_contents/Resources" \
+    --toolchain-dir "$toolchain" \
+    --module-name DalCalendarWidget \
+    --sdk-root "$sdk_root" \
+    --xcode-version 1700 \
+    --platform-family macOS \
+    --deployment-target 27.0 \
+    --target-triple arm64-apple-macos27.0 \
+    --source-file-list "$meta_tmp/sources.txt" \
+    --swift-const-vals-list "$meta_tmp/constvals.txt" \
+    --force >/dev/null
 
 sign_identity="${CODESIGN_IDENTITY:-DalCalendar Code Signing}"
 if [[ "$sign_identity" != "-" ]] && ! security find-identity -p codesigning 2>/dev/null | grep -Fq "\"$sign_identity\""; then
@@ -67,6 +138,8 @@ codesign "${sign_args[@]}" "$sparkle_v/XPCServices/Downloader.xpc"
 codesign "${sign_args[@]}" "$sparkle_v/Autoupdate"
 codesign "${sign_args[@]}" "$sparkle_v/Updater.app"
 codesign "${sign_args[@]}" "$app/Frameworks/Sparkle.framework"
+codesign "${sign_args[@]}" --entitlements WidgetSources/Widget.entitlements "$widget_contents/MacOS/DalCalendarWidget"
+codesign "${sign_args[@]}" --entitlements WidgetSources/Widget.entitlements "$widget_appex"
 codesign "${sign_args[@]}" "$stage/DalCalendar.app"
 if ! verify_out=$(codesign --verify --deep --strict "$stage/DalCalendar.app" 2>&1); then
     if [[ "$sign_identity" != "-" && "$verify_out" == *"CSSMERR_TP_NOT_TRUSTED"* ]]; then

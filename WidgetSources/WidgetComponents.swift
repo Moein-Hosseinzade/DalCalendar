@@ -1,0 +1,709 @@
+import AppIntents
+import Foundation
+import SwiftUI
+import WidgetKit
+
+enum WidgetFont {
+    static func regular(_ size: CGFloat) -> Font {
+        .custom("Vazirmatn-Regular", size: size)
+    }
+
+    static func bold(_ size: CGFloat) -> Font {
+        .custom("Vazirmatn-Bold", size: size)
+    }
+}
+
+struct WidgetTheme {
+    let scheme: ColorScheme
+    let renderingMode: WidgetRenderingMode
+    let countdownColor: CountdownColor
+
+    var isMonochrome: Bool {
+        renderingMode != .fullColor
+    }
+
+    var accent: Color {
+        if isMonochrome { return .primary }
+        return countdownColor.color(in: scheme, forText: scheme == .light)
+    }
+
+    var accentBar: Color {
+        if isMonochrome { return .primary }
+        return countdownColor.color(in: scheme, forText: false)
+    }
+
+    var cardFill: Color {
+        if isMonochrome { return .primary.opacity(0.08) }
+        return scheme == .dark ? Color.white.opacity(0.07) : Color.white.opacity(0.55)
+    }
+
+    var cardStroke: Color {
+        if isMonochrome { return .primary.opacity(0.14) }
+        return scheme == .dark ? Color.white.opacity(0.10) : Color.black.opacity(0.07)
+    }
+
+    var pillFill: Color {
+        if isMonochrome { return .primary.opacity(0.12) }
+        return scheme == .dark ? Color.white.opacity(0.11) : Color.black.opacity(0.065)
+    }
+
+    var divider: Color {
+        if isMonochrome { return .primary.opacity(0.18) }
+        return scheme == .dark ? Color.white.opacity(0.12) : Color.black.opacity(0.09)
+    }
+
+    var holiday: Color {
+        isMonochrome ? .primary : .red
+    }
+
+    var eventDot: Color {
+        isMonochrome ? .primary : Color(.sRGB, red: 0.0, green: 0.53, blue: 1.0)
+    }
+
+    var taskDot: Color {
+        isMonochrome ? .secondary : Color(.sRGB, red: 1.0, green: 0.68, blue: 0.14)
+    }
+
+    var overdueTint: Color {
+        isMonochrome ? .primary : Color(.sRGB, red: 0.85, green: 0.47, blue: 0.02)
+    }
+
+    var todayRingFill: Color {
+        if isMonochrome { return .primary.opacity(0.18) }
+        return scheme == .dark
+            ? Color(.sRGB, red: 0.98, green: 0.83, blue: 0.40, opacity: 0.28)
+            : Color(.sRGB, red: 0.98, green: 0.83, blue: 0.40, opacity: 0.65)
+    }
+
+    var todayRingStroke: Color {
+        if isMonochrome { return .primary.opacity(0.85) }
+        return Color(.sRGB, red: 0.88, green: 0.65, blue: 0.10)
+    }
+}
+
+struct WidgetCard<Content: View>: View {
+    let theme: WidgetTheme
+    var cornerRadius: CGFloat = 12
+    var paddingH: CGFloat = 9
+    var paddingV: CGFloat = 7
+    var accentBorder: Color? = nil
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        content()
+            .padding(.horizontal, paddingH)
+            .padding(.vertical, paddingV)
+            .background(
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .fill(theme.cardFill)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(accentBorder ?? theme.cardStroke, lineWidth: accentBorder == nil ? 0.75 : 1.25)
+            )
+    }
+}
+
+enum WidgetDateHelper {
+    private static let enShortWeek = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+    private static let enFullWeek = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+    private static let enFullMonths = [
+        "January", "February", "March", "April", "May", "June",
+        "July", "August", "September", "October", "November", "December"
+    ]
+
+    static func num(_ value: Int, fa: Bool) -> String {
+        fa ? digits(value) : String(value)
+    }
+
+    static func dayString(_ day: CivilDay, kind: Calendar.Identifier, fa: Bool) -> String {
+        let d = day.parts(kind).day ?? 1
+        return kind == .persian ? digits(d) : num(d, fa: fa && kind == .persian)
+    }
+
+    static func weekdayName(_ day: CivilDay, fa: Bool, short: Bool = false) -> String {
+        let wd = day.parts(.gregorian).weekday ?? 1
+        let idx = max(0, min(6, wd - 1))
+        if fa { return persianWeek[idx] }
+        return short ? enShortWeek[idx] : enFullWeek[idx]
+    }
+
+    static func monthYearTitle(_ day: CivilDay, kind: Calendar.Identifier) -> String {
+        let p = day.parts(kind)
+        let m = max(1, min(12, p.month ?? 1))
+        let y = p.year ?? 2026
+        if kind == .persian {
+            return "\(persianMonths[m - 1]) \(digits(y))"
+        }
+        return "\(enFullMonths[m - 1]) \(y)"
+    }
+
+    static func dayMonthYearTitle(_ day: CivilDay, kind: Calendar.Identifier) -> String {
+        let p = day.parts(kind)
+        let m = max(1, min(12, p.month ?? 1))
+        let d = p.day ?? 1
+        let y = p.year ?? 2026
+        if kind == .persian {
+            return "\(digits(d)) \(persianMonths[m - 1]) \(digits(y))"
+        }
+        return "\(westernMonths[m - 1]) \(d), \(y)"
+    }
+
+    static func dayMonthShort(_ day: CivilDay, kind: Calendar.Identifier) -> String {
+        let p = day.parts(kind)
+        let m = max(1, min(12, p.month ?? 1))
+        let d = p.day ?? 1
+        if kind == .persian {
+            return "\(digits(d)) \(persianMonths[m - 1])"
+        }
+        return "\(westernMonths[m - 1]) \(d)"
+    }
+
+    static func fullHeaderDate(_ day: CivilDay, kind: Calendar.Identifier, fa: Bool) -> String {
+        if kind == .persian {
+            return "\(weekdayName(day, fa: true)) \(dayMonthYearTitle(day, kind: .persian))"
+        }
+        return "\(weekdayName(day, fa: false, short: true)), \(dayMonthYearTitle(day, kind: .gregorian))"
+    }
+
+    static func secondaryDate(_ day: CivilDay, primary: Calendar.Identifier) -> String {
+        let sec: Calendar.Identifier = primary == .persian ? .gregorian : .persian
+        return dayMonthYearTitle(day, kind: sec)
+    }
+
+    static func clockString(_ date: Date, zone: TimeZone, fa: Bool) -> String {
+        let cal = CivilDay.calendar(.gregorian, zone)
+        let c = cal.dateComponents([.hour, .minute], from: date)
+        let ascii = String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
+        guard fa else { return ascii }
+        return ascii.map { $0.wholeNumberValue.map(digits) ?? String($0) }.joined()
+    }
+
+    static func utcOffset(_ zone: TimeZone, at date: Date) -> String {
+        let seconds = zone.secondsFromGMT(for: date)
+        if seconds == 0 { return "UTC+0" }
+        let sign = seconds >= 0 ? "+" : "−"
+        let absSec = abs(seconds)
+        let h = absSec / 3600
+        let m = (absSec % 3600) / 60
+        return m == 0 ? "UTC\(sign)\(h)" : String(format: "UTC%@%d:%02d", sign, h, m)
+    }
+
+    static func isDayHoliday(_ day: CivilDay, snapshot: WidgetSnapshot) -> Bool {
+        let p = day.parts(.persian)
+        if p.weekday == 6 { return true } // Friday
+        if occasions(day).contains(where: \.holiday) { return true }
+        if !regionalHolidays(day, regions: snapshot.regionSet).isEmpty { return true }
+        return false
+    }
+
+    static func firstOccasionText(_ day: CivilDay, snapshot: WidgetSnapshot) -> String? {
+        let fa = snapshot.fa
+        let visible = occasions(day).filter { snapshot.shows($0) }
+        if let first = visible.first {
+            return fa ? first.fa : first.en
+        }
+        let reg = regionalHolidays(day, regions: snapshot.regionSet)
+        if let first = reg.first {
+            return fa ? first.fa : first.en
+        }
+        return nil
+    }
+
+    struct UpcomingHolidayItem: Identifiable {
+        let id: String
+        let day: CivilDay
+        let daysAway: Int
+        let title: String
+        let badge: String
+        let isHoliday: Bool
+    }
+
+    static func upcomingHolidays(from today: CivilDay, snapshot: WidgetSnapshot, limit: Int = 3) -> [UpcomingHolidayItem] {
+        let fa = snapshot.fa
+        let regions = snapshot.regionSet
+        var results: [UpcomingHolidayItem] = []
+
+        for offset in 1...150 {
+            let day = today.adding(offset)
+            for occ in occasions(day) {
+                guard occ.holiday || snapshot.shows(occ) else { continue }
+                let title = fa ? occ.fa : occ.en
+                let badge: String
+                if occ.holiday {
+                    badge = fa ? "تعطیل رسمی" : "Official Holiday"
+                } else {
+                    switch occ.category {
+                    case .cultural: badge = fa ? "ملی / فرهنگی" : "Cultural"
+                    case .religious: badge = fa ? "مذهبی" : "Religious"
+                    case .professions: badge = fa ? "مناسبت" : "Observance"
+                    case .international: badge = fa ? "جهانی" : "International"
+                    }
+                }
+                results.append(UpcomingHolidayItem(
+                    id: "\(day.iso)-\(title)",
+                    day: day,
+                    daysAway: offset,
+                    title: title,
+                    badge: badge,
+                    isHoliday: occ.holiday
+                ))
+                if results.count >= limit { return results }
+            }
+            for reg in regionalHolidays(day, regions: regions) {
+                let title = fa ? reg.fa : reg.en
+                let badge = reg.region == "CA" ? (fa ? "کانادا" : "Canada") : (fa ? "آمریکا" : "US Holiday")
+                results.append(UpcomingHolidayItem(
+                    id: "\(day.iso)-\(reg.region)-\(title)",
+                    day: day,
+                    daysAway: offset,
+                    title: title,
+                    badge: badge,
+                    isHoliday: true
+                ))
+                if results.count >= limit { return results }
+            }
+        }
+        return results
+    }
+
+    struct SeasonState {
+        let currentName: String
+        let symbol: String
+        let dayInSeason: Int
+        let seasonLength: Int
+        let yearNumber: Int
+        let yearPercent: Int
+        let segments: [(name: String, fraction: Double, active: Bool)]
+    }
+
+    static func solarSeason(for day: CivilDay, fa: Bool) -> SeasonState {
+        let cal = CivilDay.calendar(.persian)
+        let p = day.parts(.persian)
+        let year = p.year ?? 1405
+        let month = p.month ?? 1
+        let ordinal = cal.ordinality(of: .day, in: .year, for: day.noon) ?? 1
+        let yearLength = cal.range(of: .day, in: .year, for: day.noon)?.count ?? 365
+        let progress = day.yearProgress(.persian)
+        let pct = Int((progress.fraction * 100).rounded())
+
+        let s1Len = 93 // Farvardin-Khordad (31*3)
+        let s2Len = 93 // Tir-Shahrivar (31*3)
+        let s3Len = 90 // Mehr-Azar (30*3)
+        let s4Len = max(89, yearLength - s1Len - s2Len - s3Len) // Dey-Esfand
+
+        let seasonIdx: Int
+        let dayInSeason: Int
+        let seasonLen: Int
+        if month <= 3 {
+            seasonIdx = 0; dayInSeason = ordinal; seasonLen = s1Len
+        } else if month <= 6 {
+            seasonIdx = 1; dayInSeason = ordinal - s1Len; seasonLen = s2Len
+        } else if month <= 9 {
+            seasonIdx = 2; dayInSeason = ordinal - s1Len - s2Len; seasonLen = s3Len
+        } else {
+            seasonIdx = 3; dayInSeason = ordinal - s1Len - s2Len - s3Len; seasonLen = s4Len
+        }
+
+        let namesFa = ["بهار", "تابستان", "پاییز", "زمستان"]
+        let namesEn = ["Spring", "Summer", "Autumn", "Winter"]
+        let symbols = ["leaf.fill", "sun.max.fill", "wind", "snowflake"]
+        let names = fa ? namesFa : namesEn
+
+        let segs: [(name: String, fraction: Double, active: Bool)] = (0..<4).map { i in
+            let frac: Double
+            if i < seasonIdx { frac = 1.0 }
+            else if i > seasonIdx { frac = 0.0 }
+            else { frac = min(1.0, max(0.05, Double(dayInSeason) / Double(seasonLen))) }
+            return (names[i], frac, i == seasonIdx)
+        }
+
+        return SeasonState(
+            currentName: names[seasonIdx],
+            symbol: symbols[seasonIdx],
+            dayInSeason: max(1, dayInSeason),
+            seasonLength: seasonLen,
+            yearNumber: year,
+            yearPercent: pct,
+            segments: segs
+        )
+    }
+
+    struct SolarMilestone: Identifiable {
+        let id: String
+        let title: String
+        let dateLabel: String
+        let daysAway: Int
+    }
+
+    static func nextSolarMilestones(from today: CivilDay, fa: Bool) -> [SolarMilestone] {
+        let cal = CivilDay.calendar(.persian)
+        let p = today.parts(.persian)
+        let year = p.year ?? 1405
+
+        let defs: [(month: Int, day: Int, fa: String, en: String)] = [
+            (1, 1, "نوروز", "Nowruz"),
+            (4, 13, "جشن تیرگان", "Tirgan"),
+            (7, 16, "جشن مهرگان", "Mehregan"),
+            (9, 30, "شب یلدا", "Yalda Night")
+        ]
+
+        var upcoming: [SolarMilestone] = []
+        for y in [year, year + 1] {
+            for def in defs {
+                guard let date = cal.date(from: DateComponents(year: y, month: def.month, day: def.day, hour: 12)) else { continue }
+                let target = CivilDay(date)
+                let delta = Int(round(target.noon.timeIntervalSince(today.noon) / 86400))
+                if delta >= 1 {
+                    let title = def.month == 1 && def.day == 1
+                        ? (fa ? "\(def.fa) \(digits(y))" : "\(def.en) \(y)")
+                        : (fa ? def.fa : def.en)
+                    let label = "\(dayMonthShort(target, kind: .persian)) · \(dayMonthShort(target, kind: .gregorian))"
+                    upcoming.append(SolarMilestone(id: "\(y)-\(def.month)-\(def.day)", title: title, dateLabel: label, daysAway: delta))
+                }
+            }
+        }
+        return Array(upcoming.sorted { $0.daysAway < $1.daysAway }.prefix(2))
+    }
+
+    static func yearProgress(for day: CivilDay, primary: Calendar.Identifier, fa: Bool) -> (fraction: Double, percentText: String, remainingText: String, elapsed: Int, total: Int) {
+        let cal = CivilDay.calendar(primary)
+        let elapsed = cal.ordinality(of: .day, in: .year, for: day.noon) ?? 1
+        let total = cal.range(of: .day, in: .year, for: day.noon)?.count ?? 365
+        let progress = day.yearProgress(primary)
+        let pct = Int((progress.fraction * 100).rounded())
+        let pctText = fa ? "\(digits(pct))٪" : "\(pct)%"
+        let remText: String
+        if primary == .persian {
+            remText = fa ? "\(digits(progress.remaining)) روز تا نوروز" : "\(progress.remaining) days to Nowruz"
+        } else {
+            remText = fa ? "\(digits(progress.remaining)) روز تا سال نو" : "\(progress.remaining) days to Jan 1"
+        }
+        return (progress.fraction, pctText, remText, elapsed, total)
+    }
+
+    static func persianMonthProgress(for today: CivilDay) -> [(name: String, index: Int, fraction: Double, isCurrent: Bool)] {
+        let p = today.parts(.persian)
+        let currentMonth = p.month ?? 1
+        let currentDay = p.day ?? 1
+        let cal = CivilDay.calendar(.persian)
+        let monthLen = cal.range(of: .day, in: .month, for: today.noon)?.count ?? 30
+        let enNames = ["Farvardin", "Ordibehesht", "Khordad", "Tir", "Mordad", "Shahrivar", "Mehr", "Aban", "Azar", "Dey", "Bahman", "Esfand"]
+        return (1...12).map { m in
+            let frac: Double
+            if m < currentMonth { frac = 1.0 }
+            else if m > currentMonth { frac = 0.0 }
+            else { frac = min(1.0, max(0.06, Double(currentDay) / Double(monthLen))) }
+            return (persianMonths[m - 1] + "|" + enNames[m - 1], m, frac, m == currentMonth)
+        }
+    }
+}
+
+struct WidgetWeatherPill: View {
+    let weather: WidgetWeatherData?
+    let fa: Bool
+    let theme: WidgetTheme
+    var compact: Bool = true
+
+    var body: some View {
+        if let weather {
+            HStack(spacing: 4) {
+                Image(systemName: weather.symbolName)
+                    .font(.system(size: compact ? 10 : 11, weight: .semibold))
+                    .foregroundStyle(theme.isMonochrome ? Color.primary : Color.orange)
+                Text(weather.shortTemperature(persian: fa))
+                    .font(WidgetFont.bold(compact ? 10 : 11))
+                    .monospacedDigit()
+                if !compact {
+                    Text(weather.cityName(persian: fa))
+                        .font(WidgetFont.regular(10))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+            }
+            .padding(.horizontal, compact ? 7 : 8)
+            .padding(.vertical, 3)
+            .background(Capsule().fill(theme.pillFill))
+            .fixedSize(horizontal: true, vertical: false)
+        }
+    }
+}
+
+struct WidgetCountdownBar: View {
+    let day: CivilDay
+    let primary: Calendar.Identifier
+    let fa: Bool
+    let theme: WidgetTheme
+
+    var body: some View {
+        let info = WidgetDateHelper.yearProgress(for: day, primary: primary, fa: fa)
+        WidgetCard(theme: theme, cornerRadius: 10, paddingH: 9, paddingV: 6) {
+            HStack(spacing: 7) {
+                Text(info.percentText)
+                    .font(WidgetFont.bold(10))
+                    .monospacedDigit()
+                    .foregroundStyle(theme.accent)
+                    .widgetAccentable()
+                    .fixedSize(horizontal: true, vertical: false)
+                    .layoutPriority(1)
+
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(theme.divider)
+                        Capsule()
+                            .fill(theme.accentBar)
+                            .frame(width: max(4, geo.size.width * CGFloat(info.fraction)))
+                            .widgetAccentable()
+                    }
+                }
+                .frame(height: 5)
+
+                Text(info.remainingText)
+                    .font(WidgetFont.regular(9.5))
+                    .foregroundStyle(theme.accent)
+                    .widgetAccentable()
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .layoutPriority(1)
+            }
+        }
+    }
+}
+
+/// Strictly single-line, collision-proof row for tasks and events across all widget sizes.
+struct WidgetAgendaRow: View {
+    let item: WidgetAgendaItem
+    let snapshot: WidgetSnapshot
+    let theme: WidgetTheme
+    var fontSize: CGFloat = 11
+    var metaSize: CGFloat = 9.5
+    var showMeta: Bool = true
+    var customMeta: String? = nil
+    var interactive: Bool = true
+
+    private var trailingMeta: (text: String, isLTR: Bool)? {
+        guard showMeta else { return nil }
+        if let customMeta { return (customMeta, false) }
+        if item.kind == .event {
+            if let start = item.start {
+                return (WidgetDateHelper.clockString(start, zone: snapshot.timeZone, fa: snapshot.fa), true)
+            }
+            return (snapshot.fa ? "تمام‌روز" : "All day", false)
+        }
+        return (item.sourceLabel, false)
+    }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if item.kind == .event {
+                RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                    .fill(theme.isMonochrome ? Color.primary : item.accentColor)
+                    .frame(width: 3, height: fontSize + 2)
+                    .fixedSize()
+                    .layoutPriority(2)
+            } else if interactive {
+                Button(intent: ToggleWidgetTaskIntent(item: item)) {
+                    taskIcon
+                }
+                .buttonStyle(.plain)
+                .fixedSize()
+                .layoutPriority(2)
+            } else {
+                taskIcon
+                    .fixedSize()
+                    .layoutPriority(2)
+            }
+
+            Text(item.title)
+                .font(WidgetFont.regular(fontSize))
+                .foregroundStyle(item.done ? .secondary : .primary)
+                .strikethrough(item.done)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                .layoutPriority(0)
+
+            if let meta = trailingMeta, !meta.text.isEmpty {
+                Text(meta.text)
+                    .font(WidgetFont.regular(metaSize))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .frame(maxWidth: 64, alignment: .trailing)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .environment(\.layoutDirection, meta.isLTR ? .leftToRight : (snapshot.fa ? .rightToLeft : .leftToRight))
+                    .layoutPriority(1)
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder
+    private var taskIcon: some View {
+        if item.done {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: fontSize + 1.5, weight: .semibold))
+                .foregroundStyle(theme.accent)
+                .widgetAccentable()
+        } else {
+            Image(systemName: "circle")
+                .font(.system(size: fontSize + 1.5, weight: .medium))
+                .foregroundStyle(theme.isMonochrome ? Color.primary : (item.colorHex != nil ? item.accentColor : theme.taskDot))
+        }
+    }
+}
+
+struct WidgetMonthGridView: View {
+    let monthAnchor: CivilDay
+    let today: CivilDay
+    let snapshot: WidgetSnapshot
+    let theme: WidgetTheme
+    var compact: Bool = false
+    var expanded: Bool = false
+    var showTodayCircle: Bool = false
+
+    private var primary: Calendar.Identifier { snapshot.primaryCalendar }
+    private var secondary: Calendar.Identifier { primary == .persian ? .gregorian : .persian }
+
+    private var headers: [String] {
+        if primary == .persian {
+            return ["ج", "پ", "چ", "س", "د", "ی", "ش"]
+        }
+        return ["S", "M", "T", "W", "T", "F", "S"]
+    }
+
+    private var weeks: [[CivilDay]] {
+        let raw = monthAnchor.grid(primary)
+        var rows: [[CivilDay]] = []
+        var idx = 0
+        while idx < raw.count {
+            let end = min(idx + 7, raw.count)
+            let slice = Array(raw[idx..<end])
+            // Persian RTL visual week order: Sat on right -> Fri on left.
+            rows.append(primary == .persian ? slice.reversed() : slice)
+            idx += 7
+        }
+        return rows
+    }
+
+    private var activeMonth: Int {
+        monthAnchor.parts(primary).month ?? 1
+    }
+
+    var body: some View {
+        let weekRows = weeks
+        let primarySize: CGFloat = compact ? 9.5 : (expanded ? 14 : 11.5)
+        let secondarySize: CGFloat = expanded ? 8 : 7.5
+        let showSecondary = !compact && snapshot.secondary
+        let cellHeight: CGFloat = compact ? 15 : (expanded ? (weekRows.count >= 6 ? 27 : 33) : (weekRows.count >= 6 ? 21 : 25))
+
+        VStack(spacing: compact ? 2 : (expanded ? 3 : 2)) {
+            HStack(spacing: 0) {
+                ForEach(Array(headers.enumerated()), id: \.offset) { idx, label in
+                    let isWknd = primary == .persian ? idx == 0 : (idx == 0 || idx == 6)
+                    Text(label)
+                        .font(WidgetFont.bold(compact ? 8.5 : (expanded ? 10 : 9)))
+                        .foregroundStyle(isWknd ? theme.holiday.opacity(0.85) : .secondary)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .padding(.bottom, expanded ? 2 : 0)
+
+            ForEach(Array(weekRows.enumerated()), id: \.offset) { _, row in
+                HStack(spacing: 0) {
+                    ForEach(row, id: \.self) { day in
+                        let inMonth = day.parts(primary).month == activeMonth
+                        let isToday = day == today
+                        let isHol = WidgetDateHelper.isDayHoliday(day, snapshot: snapshot)
+                        let hasEv = inMonth && snapshot.hasEvent(on: day)
+                        let hasTk = inMonth && snapshot.hasUncheckedTask(on: day)
+                        let pDay = day.parts(primary).day ?? 1
+                        let sDay = day.parts(secondary).day ?? 1
+                        let pText = primary == .persian ? digits(pDay) : String(pDay)
+                        let sText = secondary == .persian ? digits(sDay) : String(sDay)
+
+                        VStack(spacing: 1) {
+                            ZStack {
+                                if isToday && showTodayCircle {
+                                    Circle()
+                                        .fill(theme.todayRingFill)
+                                        .overlay(Circle().strokeBorder(theme.todayRingStroke, lineWidth: 1.25))
+                                        .frame(width: cellHeight, height: cellHeight)
+                                }
+                                VStack(spacing: -1) {
+                                    Text(pText)
+                                        .font(isToday ? WidgetFont.bold(primarySize) : WidgetFont.regular(primarySize))
+                                        .monospacedDigit()
+                                        .foregroundStyle(
+                                            !inMonth ? AnyShapeStyle(.quaternary)
+                                                : isHol ? AnyShapeStyle(theme.holiday)
+                                                : isToday ? AnyShapeStyle(theme.accent)
+                                                : AnyShapeStyle(.primary)
+                                        )
+                                        .lineLimit(1)
+                                    if showSecondary {
+                                        Text(sText)
+                                            .font(WidgetFont.regular(secondarySize))
+                                            .monospacedDigit()
+                                            .foregroundStyle(!inMonth ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.secondary))
+                                            .lineLimit(1)
+                                    }
+                                }
+                            }
+                            .frame(height: cellHeight)
+
+                            HStack(spacing: 2) {
+                                if hasEv {
+                                    Circle()
+                                        .fill(theme.eventDot)
+                                        .frame(width: expanded ? 3.5 : 3, height: expanded ? 3.5 : 3)
+                                }
+                                if hasTk {
+                                    Circle()
+                                        .fill(theme.taskDot)
+                                        .frame(width: expanded ? 3.5 : 3, height: expanded ? 3.5 : 3)
+                                }
+                            }
+                            .frame(height: 4)
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                }
+                .frame(maxHeight: expanded ? .infinity : nil)
+            }
+        }
+        .environment(\.layoutDirection, .leftToRight)
+    }
+}
+
+struct WidgetContainerShell<Content: View>: View {
+    let entry: DalWidgetEntry
+    var deepLink: WidgetDeepLink = .today
+    var padding: CGFloat = 12
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.widgetRenderingMode) private var renderingMode
+    @ViewBuilder let content: (WidgetTheme) -> Content
+
+    var body: some View {
+        let theme = WidgetTheme(
+            scheme: scheme,
+            renderingMode: renderingMode,
+            countdownColor: entry.snapshot.countdownColor
+        )
+        content(theme)
+            .padding(padding)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .environment(\.layoutDirection, entry.fa ? .rightToLeft : .leftToRight)
+            .widgetURL(deepLink.url)
+            .containerBackground(for: .widget) {
+                if scheme == .dark {
+                    Color(.sRGB, red: 0.11, green: 0.12, blue: 0.15, opacity: 0.88)
+                } else {
+                    Color(.sRGB, red: 0.96, green: 0.97, blue: 0.99, opacity: 0.92)
+                }
+            }
+    }
+}

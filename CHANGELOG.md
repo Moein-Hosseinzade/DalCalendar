@@ -2,6 +2,27 @@
 
 ---
 
+## 1.8.0 (build 67) — 2026-12-08
+
+### Added
+
+- **20 Native macOS Desktop & Notification Center Widgets (`WidgetSources/`, `Sources/WidgetSnapshot.swift`)**:
+  - Added an embedded WidgetKit extension (`DalCalendarWidget.appex`, `local.jey.PersianCalendar.Widget`) with all 20 macOS widgets across `.systemSmall` (6), `.systemMedium` (8), `.systemLarge` (4), and `.systemExtraLarge` (2): Today Glass Tile, Nowruz Countdown Ring, Dual-Date Flip + Weather, Today + Live Agenda Split, Compact Month Mini-Grid, Up Next & Nowruz Strip, Holidays & Observances Horizon, Full Dual-Calendar Monthly Glass, Agenda Command Center, Panoramic Desktop Studio Board, Tear-Off Calendar Poster, Focused Task Checklist, Weather & Dual-Time Tile, 7-Day Week Strip + Agenda, World Clocks & Dual Calendar Bar, Persian Seasons & Solar Milestones, Quick Actions & Overdue Radar, Dual-Month 60-Day Planner, Daily Time-Blocking Schedule, and Year-at-a-Glance & 6-Item Paginated Agenda Board.
+  - Added interactive `AppIntents` (`ToggleWidgetTaskIntent`, `StepWidgetMonthIntent`, `StepWidgetAgendaPageIntent`) with `appintentsmetadataprocessor` metadata extraction in `build.sh`, optimistic shared App Group container updates (`group.local.jey.PersianCalendar`), and distributed-notification host sync so tasks checked off on the desktop immediately update local `agenda.json` and Apple Reminders.
+  - Registered the `dalcalendar://` URL scheme (`today`, `day/YYYY-MM-DD`, `new`, `convert`) so clicking widgets or quick-action pills opens the exact DalCalendar view.
+  - Enforced strict single-line tail truncation and fixed-size metadata priority on all event, task, observance, and holiday rows so long titles never collide with timestamps, badges, or neighboring controls.
+  - Added `Tests/WidgetChecks.swift` and `Tests/WidgetRenderChecks.swift` (rendering all 20 widgets in Persian and English with long titles at exact WidgetKit point dimensions).
+
+### Modified
+
+- Updated `Sources/App.swift` and `Info.plist` to publish atomic `widget-snapshot.json` snapshots on agenda, EventKit, weather, and preference updates, drain pending widget task toggles, and handle `dalcalendar://` deep links.
+- Updated `build.sh` to compile `DalCalendarWidget.appex`, bundle `Vazirmatn` fonts, extract `Metadata.appintents`, and code-sign inside-out with `WidgetSources/Widget.entitlements`.
+- Updated `Tests/check.sh` to run `WidgetChecks` and `WidgetRenderChecks` alongside the existing 7 verification targets.
+
+### Removed
+
+- No removals.
+
 ## 1.7.1 (build 66) — 2026-12-08
 
 ### Added
