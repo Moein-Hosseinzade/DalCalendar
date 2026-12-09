@@ -283,20 +283,20 @@ struct DualMonthPlannerView: View {
     let entry: DalWidgetEntry
 
     var body: some View {
-        WidgetContainerShell(entry: entry, deepLink: .today, padding: 12) { theme in
+        WidgetContainerShell(entry: entry, deepLink: .today, padding: 14) { theme in
             let today = entry.today
             let nextMonth = today.moveMonth(1, entry.primary)
             let fa = entry.fa
             let primary = entry.primary
 
-            VStack(spacing: 8) {
+            VStack(spacing: 7) {
                 HStack(spacing: 6) {
                     Text(WidgetDateHelper.dayMonthYearTitle(today, kind: primary))
-                        .font(WidgetFont.bold(12.5))
+                        .font(WidgetFont.bold(12))
                         .lineLimit(1)
                         .truncationMode(.tail)
                     Text(fa ? "· ۶۰ روز پیش‌رو" : "· 60-Day Planner")
-                        .font(WidgetFont.regular(10))
+                        .font(WidgetFont.regular(9.5))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                     Spacer(minLength: 4)
@@ -313,16 +313,16 @@ struct DualMonthPlannerView: View {
     }
 
     private func monthCard(anchor: CivilDay, today: CivilDay, primary: Calendar.Identifier, theme: WidgetTheme) -> some View {
-        WidgetCard(theme: theme, cornerRadius: 13, paddingH: 9, paddingV: 7) {
-            VStack(spacing: 4) {
+        WidgetCard(theme: theme, cornerRadius: 12, paddingH: 9, paddingV: 6) {
+            VStack(spacing: 3) {
                 HStack(spacing: 4) {
                     Text(WidgetDateHelper.monthYearTitle(anchor, kind: primary))
-                        .font(WidgetFont.bold(11.5))
+                        .font(WidgetFont.bold(10.5))
                         .lineLimit(1)
                         .truncationMode(.tail)
                     Spacer(minLength: 4)
                     Text(subtitle(anchor, primary: primary))
-                        .font(WidgetFont.regular(9))
+                        .font(WidgetFont.regular(8.5))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .truncationMode(.tail)
@@ -335,6 +335,7 @@ struct DualMonthPlannerView: View {
                     snapshot: entry.snapshot,
                     theme: theme,
                     compact: true,
+                    dense: true,
                     showTodayCircle: false
                 )
                 .frame(maxHeight: .infinity)

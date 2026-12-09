@@ -588,6 +588,10 @@ struct WidgetSavedCity: Codable, Equatable, Identifiable, Sendable {
         fa && !self.fa.isEmpty ? self.fa : en
     }
 
+    var pickerLabel: String {
+        fa.isEmpty || fa == en ? en : "\(en) · \(fa)"
+    }
+
     static let tehran = WidgetSavedCity(id: "tehran-ir", fa: "تهران", en: "Tehran", tz: "Asia/Tehran", countryEn: "Iran", countryFa: "ایران")
     static let london = WidgetSavedCity(id: "london-gb", fa: "لندن", en: "London", tz: "Europe/London", countryEn: "United Kingdom", countryFa: "بریتانیا")
     static let toronto = WidgetSavedCity(id: "toronto-ca", fa: "تورنتو", en: "Toronto", tz: "America/Toronto", countryEn: "Canada", countryFa: "کانادا")
@@ -665,9 +669,21 @@ enum WidgetWorldCityCatalog {
         return fallback
     }
 
-    static func city(for idOrTZ: String) -> WidgetSavedCity? {
-        if let exact = all.first(where: { $0.id == idOrTZ }) { return exact }
-        if let byTZ = all.first(where: { $0.tz == idOrTZ }) { return byTZ }
+    static func city(for value: String) -> WidgetSavedCity? {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        if let exact = all.first(where: { $0.id == trimmed || $0.pickerLabel == trimmed }) { return exact }
+        if let byTZ = all.first(where: { $0.tz == trimmed }) { return byTZ }
+        let normalized = normalizeSearch(trimmed)
+        if !normalized.isEmpty {
+            if let byName = all.first(where: {
+                normalizeSearch($0.pickerLabel) == normalized
+                    || normalizeSearch($0.en) == normalized
+                    || normalizeSearch($0.fa) == normalized
+            }) {
+                return byName
+            }
+        }
         return nil
     }
 

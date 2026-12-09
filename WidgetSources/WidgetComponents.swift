@@ -557,6 +557,7 @@ struct WidgetMonthGridView: View {
     let snapshot: WidgetSnapshot
     let theme: WidgetTheme
     var compact: Bool = false
+    var dense: Bool = false
     var expanded: Bool = false
     var showTodayCircle: Bool = false
 
@@ -590,25 +591,33 @@ struct WidgetMonthGridView: View {
 
     var body: some View {
         let weekRows = weeks
-        let isCompactSixRow = compact && weekRows.count >= 6
-        let primarySize: CGFloat = isCompactSixRow ? 9 : (compact ? 9.5 : (expanded ? 13.5 : 11.5))
+        let isSixRow = weekRows.count >= 6
+        let isDense = dense
+        let isCompactSixRow = compact && isSixRow
+        let primarySize: CGFloat = isDense
+            ? (isSixRow ? 8.5 : 9.5)
+            : (isCompactSixRow ? 9 : (compact ? 9.5 : (expanded ? 13.5 : 11.5)))
         let secondarySize: CGFloat = expanded ? 8 : 7.5
-        let showSecondary = !compact && snapshot.secondary && snapshot.style.showSecondaryDates
-        let cellHeight: CGFloat = isCompactSixRow ? 13 : (compact ? 15 : (expanded ? (weekRows.count >= 6 ? 24 : 29) : (weekRows.count >= 6 ? 21 : 25)))
-        let rowSpacing: CGFloat = isCompactSixRow ? 1 : 2
-        let dotSpacing: CGFloat = isCompactSixRow ? 0.5 : 1
-        let dotRowHeight: CGFloat = isCompactSixRow ? 3.5 : 4
+        let showSecondary = !compact && !isDense && snapshot.secondary && snapshot.style.showSecondaryDates
+        let cellHeight: CGFloat = isDense
+            ? (isSixRow ? 11.5 : 13.5)
+            : (isCompactSixRow ? 13 : (compact ? 15 : (expanded ? (isSixRow ? 24 : 29) : (isSixRow ? 21 : 25))))
+        let rowSpacing: CGFloat = isDense ? (isSixRow ? 1 : 1.5) : (isCompactSixRow ? 1 : 2)
+        let dotSpacing: CGFloat = isDense ? (isSixRow ? 0 : 0.5) : (isCompactSixRow ? 0.5 : 1)
+        let dotRowHeight: CGFloat = isDense ? (isSixRow ? 2.5 : 3) : (isCompactSixRow ? 3.5 : 4)
+        let dotSize: CGFloat = isDense ? 2.5 : (expanded ? 3.5 : 3)
 
         VStack(spacing: rowSpacing) {
             HStack(spacing: 0) {
                 ForEach(Array(headers.enumerated()), id: \.offset) { idx, label in
                     let isWknd = primary == .persian ? idx == 0 : (idx == 0 || idx == 6)
                     Text(label)
-                        .font(WidgetFont.bold(compact ? 8.5 : (expanded ? 10 : 9)))
+                        .font(WidgetFont.bold(isDense ? 8 : (compact ? 8.5 : (expanded ? 10 : 9))))
                         .foregroundStyle(isWknd ? theme.holiday.opacity(0.85) : .secondary)
                         .frame(maxWidth: .infinity)
                 }
             }
+            .frame(height: isDense ? 11 : nil)
             .padding(.bottom, expanded ? 2 : 0)
 
             ForEach(Array(weekRows.enumerated()), id: \.offset) { _, row in
@@ -627,7 +636,7 @@ struct WidgetMonthGridView: View {
                         VStack(spacing: dotSpacing) {
                             ZStack {
                                 if isToday && showTodayCircle {
-                                    let ringSize: CGFloat = expanded ? (weekRows.count >= 6 ? 30 : 34) : cellHeight + 2
+                                    let ringSize: CGFloat = expanded ? (weekRows.count >= 6 ? 34.5 : 39) : (cellHeight + 2) * 1.15
                                     Circle()
                                         .fill(theme.accentBar.opacity(theme.scheme == .dark ? 0.24 : 0.14))
                                         .overlay(
@@ -635,7 +644,7 @@ struct WidgetMonthGridView: View {
                                                 .strokeBorder(theme.accentBar.opacity(theme.scheme == .dark ? 0.78 : 0.68), lineWidth: 1.25)
                                         )
                                         .frame(width: ringSize, height: ringSize)
-                                        .offset(y: showSecondary ? 1 : 0)
+                                        .offset(y: showSecondary ? 1.5 : 0)
                                         .widgetAccentable()
                                 }
                                 VStack(spacing: showSecondary ? -3 : -1) {
@@ -664,12 +673,12 @@ struct WidgetMonthGridView: View {
                                 if hasEv {
                                     Circle()
                                         .fill(theme.eventDot)
-                                        .frame(width: expanded ? 3.5 : 3, height: expanded ? 3.5 : 3)
+                                        .frame(width: dotSize, height: dotSize)
                                 }
                                 if hasTk {
                                     Circle()
                                         .fill(theme.taskDot)
-                                        .frame(width: expanded ? 3.5 : 3, height: expanded ? 3.5 : 3)
+                                        .frame(width: dotSize, height: dotSize)
                                 }
                             }
                             .frame(height: dotRowHeight)

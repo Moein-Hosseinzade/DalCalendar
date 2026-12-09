@@ -2,6 +2,29 @@
 
 ---
 
+## 1.9.3 (build 72) — 2026-12-09
+
+### Added
+
+- **README Widgets Documentation (`README.md`, `developer_docs/technical_readme.md`)**:
+  - Added dedicated **Desktop & Notification Center widgets** sections covering all 20 widgets, interactive controls, native Edit Widget city pickers, Settings → Widgets customization, and WidgetKit/AppIntents extension architecture.
+
+### Modified
+
+- **Widgets #13 & #15 Native City Picker Fix on Self-Signed Builds (`WidgetIntents.swift`, `WidgetTimeline.swift`, `WidgetSnapshot.swift`)**:
+  - Replaced `AppEntity` (`WidgetCityEntity` / `WidgetCityQuery`) parameters with primitive `String` parameters backed by `WidgetCityOptionsProvider` (`DynamicOptionsProvider` returning `ItemCollection<String>` over all 233 bilingual cities with unique `"En · Fa"` labels).
+  - Eliminated macOS `linkd` `Unable to get teamId` / `Failed to build EntityIdentifier` failures on self-signed and ad-hoc builds that caused chosen cities in **Edit Widget** to deserialize as `nil` and fall back to defaults.
+- **Widget #10 Today Circle Size (`WidgetComponents.swift`)**:
+  - Increased the current-day highlight circle diameter by 15% (`34 → 39 pt` on 5-row months, `30 → 34.5 pt` on 6-row months) so the Persian date, Gregorian date, and event/task dots sit comfortably inside the ring without touching the rim.
+- **Widget #18 (`DualMonthPlannerView`) Desktop Margins & 6-Row Fit (`LargeWidgets.swift`, `WidgetComponents.swift`)**:
+  - Added a dedicated `dense` grid density for dual-month stacked layouts and increased outer padding to `14 pt` so the top header, weather pill, and both monthly grids (including 6-row months) fit cleanly inside macOS’s `344×344` Large widget frame without clipping.
+
+### Removed
+
+- No removals.
+
+---
+
 ## 1.9.2 (build 71) — 2026-12-09
 
 ### Added

@@ -130,60 +130,20 @@ struct StepWidgetAgendaPageIntent: AppIntent {
     }
 }
 
-struct WidgetCityEntity: AppEntity {
-    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "City")
-    static let defaultQuery = WidgetCityQuery()
-
-    let id: String
-    let nameFa: String
-    let nameEn: String
-    let countryEn: String
-    let countryFa: String
-    let tz: String
-
-    var displayRepresentation: DisplayRepresentation {
-        let title = nameFa.isEmpty || nameFa == nameEn ? nameEn : "\(nameEn) · \(nameFa)"
-        if countryEn.isEmpty {
-            return DisplayRepresentation(title: "\(title)")
+struct WidgetCityOptionsProvider: DynamicOptionsProvider {
+    func results() async throws -> ItemCollection<String> {
+        let items = WidgetWorldCityCatalog.all.map { city -> IntentItem<String> in
+            let label = city.pickerLabel
+            if city.countryEn.isEmpty {
+                return IntentItem(label, title: "\(label)")
+            }
+            return IntentItem(label, title: "\(label)", subtitle: "\(city.countryEn)")
         }
-        return DisplayRepresentation(title: "\(title)", subtitle: "\(countryEn)")
+        return ItemCollection(sections: [ItemSection(items: items)])
     }
 
-    init(city: WidgetSavedCity) {
-        self.id = city.id
-        self.nameFa = city.fa
-        self.nameEn = city.en
-        self.countryEn = city.countryEn
-        self.countryFa = city.countryFa
-        self.tz = city.tz
-    }
-
-    var savedCity: WidgetSavedCity {
-        WidgetSavedCity(id: id, fa: nameFa, en: nameEn, tz: tz, countryEn: countryEn, countryFa: countryFa)
-    }
-
-    static let tehran = WidgetCityEntity(city: .tehran)
-    static let london = WidgetCityEntity(city: .london)
-    static let toronto = WidgetCityEntity(city: .toronto)
-}
-
-struct WidgetCityQuery: EntityStringQuery {
-    func entities(for identifiers: [WidgetCityEntity.ID]) async throws -> [WidgetCityEntity] {
-        identifiers.compactMap { id in
-            WidgetWorldCityCatalog.city(for: id).map(WidgetCityEntity.init(city:))
-        }
-    }
-
-    func entities(matching string: String) async throws -> [WidgetCityEntity] {
-        WidgetWorldCityCatalog.search(query: string).map(WidgetCityEntity.init(city:))
-    }
-
-    func suggestedEntities() async throws -> [WidgetCityEntity] {
-        WidgetWorldCityCatalog.all.map(WidgetCityEntity.init(city:))
-    }
-
-    func defaultResult() async -> WidgetCityEntity? {
-        .tehran
+    func defaultResult() async -> String? {
+        WidgetSavedCity.tehran.pickerLabel
     }
 }
 
@@ -191,20 +151,20 @@ struct DualTimeWidgetConfigurationIntent: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "Weather & Dual-Time City"
     static let description = IntentDescription("Choose the second city clock displayed on this widget.")
 
-    @Parameter(title: "City")
-    var city: WidgetCityEntity?
+    @Parameter(title: "City", default: "Tehran · تهران", optionsProvider: WidgetCityOptionsProvider())
+    var city: String
 }
 
 struct WorldClocksWidgetConfigurationIntent: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "World Clocks Cities"
     static let description = IntentDescription("Choose the three cities displayed on this widget.")
 
-    @Parameter(title: "City 1")
-    var city1: WidgetCityEntity?
+    @Parameter(title: "City 1", default: "Tehran · تهران", optionsProvider: WidgetCityOptionsProvider())
+    var city1: String
 
-    @Parameter(title: "City 2")
-    var city2: WidgetCityEntity?
+    @Parameter(title: "City 2", default: "London · لندن", optionsProvider: WidgetCityOptionsProvider())
+    var city2: String
 
-    @Parameter(title: "City 3")
-    var city3: WidgetCityEntity?
+    @Parameter(title: "City 3", default: "Toronto · تورنتو", optionsProvider: WidgetCityOptionsProvider())
+    var city3: String
 }

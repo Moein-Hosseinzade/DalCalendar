@@ -159,6 +159,8 @@ struct WidgetChecks {
         precondition(WidgetWorldCityCatalog.search(query: "مشهد").first?.id == "mashhad-ir", "Persian city search should find Mashhad")
         precondition(WidgetWorldCityCatalog.search(query: "tokyo").first?.id == "tokyo-jp", "English city search should find Tokyo")
         precondition(WidgetWorldCityCatalog.city(for: "london-gb")?.tz == "Europe/London", "City lookup should resolve verified IANA timezone")
+        precondition(WidgetWorldCityCatalog.city(for: "Mashhad · مشهد")?.id == "mashhad-ir", "City lookup should resolve bilingual picker label")
+        precondition(Set(WidgetWorldCityCatalog.all.map(\.pickerLabel)).count == WidgetWorldCityCatalog.all.count, "All city picker labels must be unique")
 
         precondition(WidgetSnapshotSync.extensionSyncAction(previousBuild: nil, currentBuild: "70") == .registerOnly, "Fresh install should registerOnly")
         precondition(WidgetSnapshotSync.extensionSyncAction(previousBuild: "69", currentBuild: "70") == .hardReloadAfterUpgrade, "Build change should hardReloadAfterUpgrade")

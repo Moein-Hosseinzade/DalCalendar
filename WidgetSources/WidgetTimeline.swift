@@ -238,12 +238,12 @@ struct DualTimeWidgetProvider: AppIntentTimelineProvider {
     }
 
     func snapshot(for configuration: DualTimeWidgetConfigurationIntent, in context: Context) async -> DalWidgetEntry {
-        let city = configuration.city?.savedCity ?? .tehran
+        let city = WidgetWorldCityCatalog.city(for: configuration.city) ?? .tehran
         return context.isPreview ? .sample(dualTimeCity: city) : .current(dualTimeCity: city)
     }
 
     func timeline(for configuration: DualTimeWidgetConfigurationIntent, in context: Context) async -> Timeline<DalWidgetEntry> {
-        let city = configuration.city?.savedCity ?? .tehran
+        let city = WidgetWorldCityCatalog.city(for: configuration.city) ?? .tehran
         return DalWidgetTimelineBuilder.build(periodicMinutes: 15, dualTimeCity: city)
     }
 }
@@ -258,18 +258,18 @@ struct WorldClocksWidgetProvider: AppIntentTimelineProvider {
 
     func snapshot(for configuration: WorldClocksWidgetConfigurationIntent, in context: Context) async -> DalWidgetEntry {
         let cities = [
-            configuration.city1?.savedCity ?? .tehran,
-            configuration.city2?.savedCity ?? .london,
-            configuration.city3?.savedCity ?? .toronto
+            WidgetWorldCityCatalog.city(for: configuration.city1) ?? .tehran,
+            WidgetWorldCityCatalog.city(for: configuration.city2) ?? .london,
+            WidgetWorldCityCatalog.city(for: configuration.city3) ?? .toronto
         ]
         return context.isPreview ? .sample(worldClockCities: cities) : .current(worldClockCities: cities)
     }
 
     func timeline(for configuration: WorldClocksWidgetConfigurationIntent, in context: Context) async -> Timeline<DalWidgetEntry> {
         let cities = [
-            configuration.city1?.savedCity ?? .tehran,
-            configuration.city2?.savedCity ?? .london,
-            configuration.city3?.savedCity ?? .toronto
+            WidgetWorldCityCatalog.city(for: configuration.city1) ?? .tehran,
+            WidgetWorldCityCatalog.city(for: configuration.city2) ?? .london,
+            WidgetWorldCityCatalog.city(for: configuration.city3) ?? .toronto
         ]
         return DalWidgetTimelineBuilder.build(periodicMinutes: 15, worldClockCities: cities)
     }
