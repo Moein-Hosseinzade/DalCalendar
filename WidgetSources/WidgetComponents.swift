@@ -166,6 +166,25 @@ enum WidgetDateHelper {
         return dayMonthYearTitle(day, kind: sec)
     }
 
+    static func hijriDateTitle(_ day: CivilDay, fa: Bool) -> String {
+        let h = IranianHijri.date(for: day)
+        let idx = max(0, min(11, h.month - 1))
+        let faMonths = [
+            "محرم", "صفر", "ربیع‌الاول", "ربیع‌الثانی",
+            "جمادی‌الاول", "جمادی‌الثانی", "رجب", "شعبان",
+            "رمضان", "شوال", "ذیقعده", "ذیحجه"
+        ]
+        let enMonths = [
+            "Muharram", "Safar", "Rabi I", "Rabi II",
+            "Jumada I", "Jumada II", "Rajab", "Sha'ban",
+            "Ramadan", "Shawwal", "Dhu al-Qi'dah", "Dhu al-Hijjah"
+        ]
+        if fa {
+            return "\(digits(h.day)) \(faMonths[idx]) \(digits(h.year))"
+        }
+        return "\(h.day) \(enMonths[idx]) \(h.year)"
+    }
+
     static func clockString(_ date: Date, zone: TimeZone, fa: Bool) -> String {
         let cal = CivilDay.calendar(.gregorian, zone)
         let c = cal.dateComponents([.hour, .minute], from: date)

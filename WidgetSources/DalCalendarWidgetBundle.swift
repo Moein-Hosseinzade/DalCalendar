@@ -1,7 +1,7 @@
 import SwiftUI
 import WidgetKit
 
-// MARK: - 20 Distinct DalCalendar macOS Widgets (grouped in 2 nested WidgetBundles)
+// MARK: - 30 Distinct DalCalendar macOS Widgets (grouped in 3 nested WidgetBundles)
 
 struct DalWidget01_TodayGlass: Widget {
     let kind = "DalCalendarWidget01_TodayGlass"
@@ -227,6 +227,118 @@ struct DalWidget20_YearGlanceBoard: Widget {
     }
 }
 
+struct DalWidget21_MiniMonthGrid: Widget {
+    let kind = "DalCalendarWidget21_MiniMonthGrid"
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: kind, provider: DalWidgetProvider()) { MiniMonthGridSmallView(entry: $0) }
+            .configurationDisplayName("21. Mini Month Grid")
+            .description("Compact 7-column month grid highlighting today and holidays.")
+            .supportedFamilies([.systemSmall])
+            .contentMarginsDisabled()
+    }
+}
+
+struct DalWidget22_NextEventSpotlight: Widget {
+    let kind = "DalCalendarWidget22_NextEventSpotlight"
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: kind, provider: DalWidgetProvider(periodicMinutes: 15)) { NextEventSpotlightSmallView(entry: $0) }
+            .configurationDisplayName("22. Next Event")
+            .description("Spotlight on your next upcoming event with relative countdown.")
+            .supportedFamilies([.systemSmall])
+            .contentMarginsDisabled()
+    }
+}
+
+struct DalWidget23_HolidayCountdown: Widget {
+    let kind = "DalCalendarWidget23_HolidayCountdown"
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: kind, provider: DalWidgetProvider()) { HolidayCountdownSmallView(entry: $0) }
+            .configurationDisplayName("23. Holiday Countdown")
+            .description("Countdown to the next upcoming Iranian or regional holiday.")
+            .supportedFamilies([.systemSmall])
+            .contentMarginsDisabled()
+    }
+}
+
+struct DalWidget24_AnalogClock: Widget {
+    let kind = WidgetKindID.analogClock
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: kind, intent: AnalogClockWidgetConfigurationIntent.self, provider: AnalogClockWidgetProvider()) {
+            AnalogClockSmallView(entry: $0)
+        }
+        .configurationDisplayName("24. Analog Clock")
+        .description("Minimalist analog dial for any configurable world city (right-click → Edit Widget).")
+        .supportedFamilies([.systemSmall])
+        .contentMarginsDisabled()
+    }
+}
+
+struct DalWidget25_QuickLaunchpad: Widget {
+    let kind = "DalCalendarWidget25_QuickLaunchpad"
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: kind, provider: DalWidgetProvider()) { QuickLaunchpadSmallView(entry: $0) }
+            .configurationDisplayName("25. Quick Launchpad")
+            .description("2×2 instant deep-link buttons for events, tasks, today, and date converter.")
+            .supportedFamilies([.systemSmall])
+            .contentMarginsDisabled()
+    }
+}
+
+struct DalWidget26_SeasonsWheel: Widget {
+    let kind = "DalCalendarWidget26_SeasonsWheel"
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: kind, provider: DalWidgetProvider()) { SeasonsWheelSmallView(entry: $0) }
+            .configurationDisplayName("26. Seasons Wheel")
+            .description("4-quarter Solar Hijri seasonal wheel with days elapsed and remaining.")
+            .supportedFamilies([.systemSmall])
+            .contentMarginsDisabled()
+    }
+}
+
+struct DalWidget27_TriCalendar: Widget {
+    let kind = "DalCalendarWidget27_TriCalendar"
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: kind, provider: DalWidgetProvider()) { TriCalendarSmallView(entry: $0) }
+            .configurationDisplayName("27. Tri-Calendar")
+            .description("Today’s date stacked in Solar Hijri, Gregorian, and Islamic Hijri.")
+            .supportedFamilies([.systemSmall])
+            .contentMarginsDisabled()
+    }
+}
+
+struct DalWidget28_OverdueRadar: Widget {
+    let kind = "DalCalendarWidget28_OverdueRadar"
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: kind, provider: DalWidgetProvider()) { OverdueRadarSmallView(entry: $0) }
+            .configurationDisplayName("28. Overdue Radar")
+            .description("Interactive overdue task triage with delay age in a compact tile.")
+            .supportedFamilies([.systemSmall])
+            .contentMarginsDisabled()
+    }
+}
+
+struct DalWidget29_YearMatrix: Widget {
+    let kind = "DalCalendarWidget29_YearMatrix"
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: kind, provider: DalWidgetProvider()) { YearMatrixSmallView(entry: $0) }
+            .configurationDisplayName("29. Year Matrix")
+            .description("12-month progress matrix with year completion percentage and countdown.")
+            .supportedFamilies([.systemSmall])
+            .contentMarginsDisabled()
+    }
+}
+
+struct DalWidget30_WeatherDay: Widget {
+    let kind = "DalCalendarWidget30_WeatherDay"
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: kind, provider: DalWidgetProvider()) { WeatherDaySmallView(entry: $0) }
+            .configurationDisplayName("30. Weather & Day")
+            .description("Live weather temperature and condition paired with today’s dual date.")
+            .supportedFamilies([.systemSmall])
+            .contentMarginsDisabled()
+    }
+}
+
 struct DalCalendarPrimaryWidgetBundle: WidgetBundle {
     var body: some Widget {
         DalWidget01_TodayGlass()
@@ -257,10 +369,26 @@ struct DalCalendarExtendedWidgetBundle: WidgetBundle {
     }
 }
 
+struct DalCalendarSmallCollectionWidgetBundle: WidgetBundle {
+    var body: some Widget {
+        DalWidget21_MiniMonthGrid()
+        DalWidget22_NextEventSpotlight()
+        DalWidget23_HolidayCountdown()
+        DalWidget24_AnalogClock()
+        DalWidget25_QuickLaunchpad()
+        DalWidget26_SeasonsWheel()
+        DalWidget27_TriCalendar()
+        DalWidget28_OverdueRadar()
+        DalWidget29_YearMatrix()
+        DalWidget30_WeatherDay()
+    }
+}
+
 @main
 struct DalCalendarWidgetBundle: WidgetBundle {
     var body: some Widget {
         DalCalendarPrimaryWidgetBundle().body
         DalCalendarExtendedWidgetBundle().body
+        DalCalendarSmallCollectionWidgetBundle().body
     }
 }

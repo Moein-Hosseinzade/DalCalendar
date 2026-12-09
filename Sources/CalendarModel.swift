@@ -142,7 +142,7 @@ struct IranianHijriDate: Equatable {
 // (https://calendar.ut.ac.ir) covering Persian years 1404–1406 (1406 verified against
 // Calendar-1406-Edited.pdf). Years outside the published editions fall back to
 // Foundation's civil tabular Islamic calendar (.islamicCivil) and are marked estimated.
-private enum IranianHijri {
+enum IranianHijri {
     // Anchor: 1 Ramadan 1446 = 12 Esfand 1403 = 2025-03-02.
     static let anchor = CivilDay(2025, 3, 2)
     static let anchorYear = 1446

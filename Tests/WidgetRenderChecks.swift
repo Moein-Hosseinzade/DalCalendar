@@ -117,7 +117,17 @@ struct WidgetRenderChecks {
                 ("17", CGSize(width: 344, height: 164), AnyView(QuickActionsOverdueRadarView(entry: entry))),
                 ("18", CGSize(width: 344, height: 344), AnyView(DualMonthPlannerView(entry: entry))),
                 ("19", CGSize(width: 344, height: 344), AnyView(DailyTimeBlockingView(entry: entry))),
-                ("20", CGSize(width: 704, height: 344), AnyView(YearGlancePaginatedBoardView(entry: entry)))
+                ("20", CGSize(width: 704, height: 344), AnyView(YearGlancePaginatedBoardView(entry: entry))),
+                ("21", CGSize(width: 164, height: 164), AnyView(MiniMonthGridSmallView(entry: entry))),
+                ("22", CGSize(width: 164, height: 164), AnyView(NextEventSpotlightSmallView(entry: entry))),
+                ("23", CGSize(width: 164, height: 164), AnyView(HolidayCountdownSmallView(entry: entry))),
+                ("24", CGSize(width: 164, height: 164), AnyView(AnalogClockSmallView(entry: entry))),
+                ("25", CGSize(width: 164, height: 164), AnyView(QuickLaunchpadSmallView(entry: entry))),
+                ("26", CGSize(width: 164, height: 164), AnyView(SeasonsWheelSmallView(entry: entry))),
+                ("27", CGSize(width: 164, height: 164), AnyView(TriCalendarSmallView(entry: entry))),
+                ("28", CGSize(width: 164, height: 164), AnyView(OverdueRadarSmallView(entry: entry))),
+                ("29", CGSize(width: 164, height: 164), AnyView(YearMatrixSmallView(entry: entry))),
+                ("30", CGSize(width: 164, height: 164), AnyView(WeatherDaySmallView(entry: entry)))
             ]
 
             for (name, size, view) in specs {
@@ -133,6 +143,6 @@ struct WidgetRenderChecks {
                              "Widget \(name) (fa=\(fa)) rendered \(cg.width)x\(cg.height), expected \(Int(size.width))x\(Int(size.height))")
             }
         }
-        print("WidgetRenderChecks passed (all 20 widgets rendered cleanly in FA & EN with long titles)")
+        print("WidgetRenderChecks passed (all 30 widgets rendered cleanly in FA & EN with long titles)")
     }
 }

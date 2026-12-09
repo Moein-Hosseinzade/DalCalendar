@@ -53,6 +53,7 @@ enum WidgetKindID {
     static let weatherDualTime = "DalCalendarWidget13_WeatherDualTime"
     static let worldClocksBar = "DalCalendarWidget15_WorldClocksBar"
     static let yearGlanceBoard = "DalCalendarWidget20_YearGlanceBoard"
+    static let analogClock = "DalCalendarWidget24_AnalogClock"
 }
 
 struct StepWidgetMonthIntent: AppIntent {
@@ -167,4 +168,12 @@ struct WorldClocksWidgetConfigurationIntent: WidgetConfigurationIntent {
 
     @Parameter(title: "City 3", default: "Toronto · تورنتو", optionsProvider: WidgetCityOptionsProvider())
     var city3: String
+}
+
+struct AnalogClockWidgetConfigurationIntent: WidgetConfigurationIntent {
+    static let title: LocalizedStringResource = "Analog Clock City"
+    static let description = IntentDescription("Choose the city clock displayed on this widget.")
+
+    @Parameter(title: "City", default: "Tehran · تهران", optionsProvider: WidgetCityOptionsProvider())
+    var city: String
 }

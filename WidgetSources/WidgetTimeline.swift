@@ -23,6 +23,7 @@ struct DalWidgetEntry: TimelineEntry {
     let uiState: WidgetUIState
     var dualTimeCity: WidgetSavedCity = .tehran
     var worldClockCities: [WidgetSavedCity] = WidgetSavedCity.defaultWorldClocks
+    var analogClockCity: WidgetSavedCity = .tehran
 
     var today: CivilDay {
         CivilDay(date, zone: snapshot.timeZone)
@@ -39,7 +40,8 @@ struct DalWidgetEntry: TimelineEntry {
     static func current(
         now: Date = Date(),
         dualTimeCity: WidgetSavedCity = .tehran,
-        worldClockCities: [WidgetSavedCity] = WidgetSavedCity.defaultWorldClocks
+        worldClockCities: [WidgetSavedCity] = WidgetSavedCity.defaultWorldClocks,
+        analogClockCity: WidgetSavedCity = .tehran
     ) -> DalWidgetEntry {
         WidgetFontLoader.registerIfNeeded()
         let snap = WidgetSharedStore.loadSnapshot()
@@ -50,14 +52,16 @@ struct DalWidgetEntry: TimelineEntry {
             snapshot: snap,
             uiState: ui,
             dualTimeCity: dualTimeCity,
-            worldClockCities: worldClockCities
+            worldClockCities: worldClockCities,
+            analogClockCity: analogClockCity
         )
     }
 
     static func sample(
         now: Date = Date(),
         dualTimeCity: WidgetSavedCity = .tehran,
-        worldClockCities: [WidgetSavedCity] = WidgetSavedCity.defaultWorldClocks
+        worldClockCities: [WidgetSavedCity] = WidgetSavedCity.defaultWorldClocks,
+        analogClockCity: WidgetSavedCity = .tehran
     ) -> DalWidgetEntry {
         WidgetFontLoader.registerIfNeeded()
         let loaded = WidgetSharedStore.loadSnapshot()
@@ -68,7 +72,8 @@ struct DalWidgetEntry: TimelineEntry {
                 snapshot: loaded,
                 uiState: WidgetSharedStore.loadUIState(for: today),
                 dualTimeCity: dualTimeCity,
-                worldClockCities: worldClockCities
+                worldClockCities: worldClockCities,
+                analogClockCity: analogClockCity
             )
         }
         let zone = loaded.timeZone
@@ -137,7 +142,8 @@ struct DalWidgetEntry: TimelineEntry {
             snapshot: snap,
             uiState: WidgetUIState(dayISO: today.iso, monthOffset: 0, agendaPage: 0),
             dualTimeCity: dualTimeCity,
-            worldClockCities: worldClockCities
+            worldClockCities: worldClockCities,
+            analogClockCity: analogClockCity
         )
     }
 }
@@ -146,13 +152,16 @@ enum DalWidgetTimelineBuilder {
     static func build(
         now: Date = Date(),
         periodicMinutes: Int?,
+        maxPeriodicEntries: Int = 24,
         dualTimeCity: WidgetSavedCity = .tehran,
-        worldClockCities: [WidgetSavedCity] = WidgetSavedCity.defaultWorldClocks
+        worldClockCities: [WidgetSavedCity] = WidgetSavedCity.defaultWorldClocks,
+        analogClockCity: WidgetSavedCity = .tehran
     ) -> Timeline<DalWidgetEntry> {
         let entry = DalWidgetEntry.current(
             now: now,
             dualTimeCity: dualTimeCity,
-            worldClockCities: worldClockCities
+            worldClockCities: worldClockCities,
+            analogClockCity: analogClockCity
         )
         let zone = entry.snapshot.timeZone
         let cal = CivilDay.calendar(.gregorian, zone)
@@ -181,7 +190,7 @@ enum DalWidgetTimelineBuilder {
             let floorTs = floor(now.timeIntervalSinceReferenceDate / step) * step
             var cursor = Date(timeIntervalSinceReferenceDate: floorTs + step)
             var count = 0
-            while cursor < nextMidnight && count < 24 {
+            while cursor < nextMidnight && count < maxPeriodicEntries {
                 dates.insert(cursor)
                 cursor = cursor.addingTimeInterval(step)
                 count += 1
@@ -198,10 +207,17 @@ enum DalWidgetTimelineBuilder {
                 snapshot: entry.snapshot,
                 uiState: ui,
                 dualTimeCity: dualTimeCity,
-                worldClockCities: worldClockCities
+                worldClockCities: worldClockCities,
+                analogClockCity: analogClockCity
             )
         }
-        return Timeline(entries: entries, policy: .after(nextMidnight))
+        let reloadDate: Date
+        if let mins = periodicMinutes, mins == 1, let lastTick = sortedDates.last, lastTick < nextMidnight {
+            reloadDate = lastTick
+        } else {
+            reloadDate = nextMidnight
+        }
+        return Timeline(entries: entries, policy: .after(reloadDate))
     }
 }
 
@@ -272,5 +288,24 @@ struct WorldClocksWidgetProvider: AppIntentTimelineProvider {
             WidgetWorldCityCatalog.city(for: configuration.city3) ?? .toronto
         ]
         return DalWidgetTimelineBuilder.build(periodicMinutes: 15, worldClockCities: cities)
+    }
+}
+
+struct AnalogClockWidgetProvider: AppIntentTimelineProvider {
+    typealias Entry = DalWidgetEntry
+    typealias Intent = AnalogClockWidgetConfigurationIntent
+
+    func placeholder(in context: Context) -> DalWidgetEntry {
+        .sample()
+    }
+
+    func snapshot(for configuration: AnalogClockWidgetConfigurationIntent, in context: Context) async -> DalWidgetEntry {
+        let city = WidgetWorldCityCatalog.city(for: configuration.city) ?? .tehran
+        return context.isPreview ? .sample(analogClockCity: city) : .current(analogClockCity: city)
+    }
+
+    func timeline(for configuration: AnalogClockWidgetConfigurationIntent, in context: Context) async -> Timeline<DalWidgetEntry> {
+        let city = WidgetWorldCityCatalog.city(for: configuration.city) ?? .tehran
+        return DalWidgetTimelineBuilder.build(periodicMinutes: 1, maxPeriodicEntries: 60, analogClockCity: city)
     }
 }

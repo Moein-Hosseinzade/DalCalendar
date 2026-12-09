@@ -641,6 +641,7 @@ struct WorldClocksDualBarView: View {
                         .fixedSize()
                 }
             }
+            .padding(.horizontal, 3)
         }
     }
 }

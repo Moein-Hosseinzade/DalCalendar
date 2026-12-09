@@ -2,6 +2,34 @@
 
 ---
 
+## 1.10.0 (build 73) — 2026-12-09
+
+### Added
+
+- **10 New Small Desktop & Notification Center Widgets (#21–#30) (`SmallWidgetsExtra.swift`, `DalCalendarWidgetBundle.swift`, `WidgetIntents.swift`, `WidgetTimeline.swift`, `WidgetComponents.swift`, `CalendarModel.swift`, `WidgetRenderChecks.swift`)**:
+  - **21. Mini Month Grid (`MiniMonthGridSmallView`)**: Compact 7-column month grid highlighting today with a circular accent badge and Friday/holiday colors, adapting automatically between 5-row and 6-row months.
+  - **22. Next Event (`NextEventSpotlightSmallView`)**: Spotlight card on your next upcoming (or active) event with a live relative countdown badge and remaining event count.
+  - **23. Holiday Countdown (`HolidayCountdownSmallView`)**: Hero countdown to the next upcoming Iranian or regional holiday with category pill and dual dates.
+  - **24. Analog Clock (`AnalogClockSmallView`)**: Minimalist minute-ticking analog dial paired with digital time and UTC offset, configurable across all 233 bilingual cities via **Right-click → Edit Widget** (`AnalogClockWidgetConfigurationIntent`).
+  - **25. Quick Launchpad (`QuickLaunchpadSmallView`)**: 2×2 deep-link action tiles for **New Event**, **New Task**, **Today**, and **Convert Date**.
+  - **26. Seasons Wheel (`SeasonsWheelSmallView`)**: 4-quarter Solar Hijri seasonal progress ring showing elapsed days in the current season and days remaining until the next season.
+  - **27. Tri-Calendar (`TriCalendarSmallView`)**: Today’s date stacked across **Solar Hijri**, **Gregorian**, and **Islamic Hijri** (using the official University of Tehran `IranianHijri` table).
+  - **28. Overdue Radar (`OverdueRadarSmallView`)**: Compact interactive overdue task list with delay age (`روز تأخیر`) and direct checkbox completion.
+  - **29. Year Matrix (`YearMatrixSmallView`)**: 12-month Solar Hijri/Gregorian progress grid with year percentage, ordinal day, and Nowruz/New Year countdown.
+  - **30. Weather & Day (`WeatherDaySmallView`)**: Bold weather temperature and condition icon paired with city name and a dual-date footer card.
+  - Grouped widgets `#21–#30` into a third nested `WidgetBundle` (`DalCalendarSmallCollectionWidgetBundle`) and added full FA/EN render coverage in `WidgetRenderChecks`.
+
+### Modified
+
+- **Widget #15 (`WorldClocksDualBarView`) Horizontal Margins (`MediumWidgets.swift`)**:
+  - Added `3 pt` horizontal margin to the left and right sides (`11 → 14 pt`) so the header, three world-clock cards, and footer sit comfortably inside the rounded Medium widget border.
+
+### Removed
+
+- No removals.
+
+---
+
 ## 1.9.3 (build 72) — 2026-12-09
 
 ### Added
