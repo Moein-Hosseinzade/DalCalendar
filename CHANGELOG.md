@@ -2,6 +2,23 @@
 
 ---
 
+## 1.10.2 (build 75) — 2026-12-09
+
+### Added
+
+- No additions.
+
+### Modified
+
+- **Release Pipeline Test (`Info.plist`, `WidgetSources/Info.plist`, `CHANGELOG.md`)**:
+  - Test release bump to `1.10.2 (build 75)` to verify GitHub Releases, Sparkle appcast delta generation, and macOS widget descriptor updates.
+
+### Removed
+
+- No removals.
+
+---
+
 ## 1.10.1 (build 74) — 2026-12-09
 
 ### Added
