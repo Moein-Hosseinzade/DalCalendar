@@ -142,7 +142,7 @@ struct CompactMonthMiniGridView: View {
             let today = entry.today
             let fa = entry.fa
             let primary = entry.primary
-            let offset = entry.uiState.monthOffset
+            let offset = entry.uiState.monthOffset(for: WidgetKindID.compactMonthGrid)
             let shownMonth = offset == 0 ? today : today.moveMonth(offset, primary)
             let titleText = offset == 0
                 ? WidgetDateHelper.dayMonthYearTitle(today, kind: primary)
@@ -160,7 +160,7 @@ struct CompactMonthMiniGridView: View {
                             .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
 
                         HStack(spacing: 3) {
-                            Button(intent: StepWidgetMonthIntent(delta: -1)) {
+                            Button(intent: StepWidgetMonthIntent(delta: -1, widgetKind: WidgetKindID.compactMonthGrid)) {
                                 Image(systemName: "chevron.left")
                                     .font(.system(size: 8.5, weight: .bold))
                                     .frame(width: 18, height: 18)
@@ -168,7 +168,7 @@ struct CompactMonthMiniGridView: View {
                             }
                             .buttonStyle(.plain)
 
-                            Button(intent: StepWidgetMonthIntent(delta: 1)) {
+                            Button(intent: StepWidgetMonthIntent(delta: 1, widgetKind: WidgetKindID.compactMonthGrid)) {
                                 Image(systemName: "chevron.right")
                                     .font(.system(size: 8.5, weight: .bold))
                                     .frame(width: 18, height: 18)
@@ -180,53 +180,60 @@ struct CompactMonthMiniGridView: View {
                         .environment(\.layoutDirection, .leftToRight)
                     }
 
-                    Text(WidgetDateHelper.fullHeaderDate(
-                        today,
-                        kind: primary == .persian ? .gregorian : .persian,
-                        fa: primary != .persian
-                    ))
-                        .font(WidgetFont.regular(9.5))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                        .environment(\.layoutDirection, primary == .persian ? .leftToRight : .rightToLeft)
-                        .padding(.top, 2)
+                    Button(intent: StepWidgetMonthIntent(delta: 0, widgetKind: WidgetKindID.compactMonthGrid)) {
+                        Text(WidgetDateHelper.fullHeaderDate(
+                            today,
+                            kind: primary == .persian ? .gregorian : .persian,
+                            fa: primary != .persian
+                        ))
+                            .font(WidgetFont.regular(9.5))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .environment(\.layoutDirection, primary == .persian ? .leftToRight : .rightToLeft)
+                            .padding(.top, 2)
+                    }
+                    .buttonStyle(.plain)
 
                     Spacer(minLength: 4)
 
-                    WidgetCard(theme: theme, cornerRadius: 9, paddingH: 8, paddingV: 6) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                Text(fa
-                                     ? "امروز \(WidgetDateHelper.dayMonthShort(today, kind: primary))"
-                                     : "Today · \(WidgetDateHelper.dayMonthShort(today, kind: primary))")
-                                    .font(WidgetFont.bold(9.5))
+                    Button(intent: StepWidgetMonthIntent(delta: 0, widgetKind: WidgetKindID.compactMonthGrid)) {
+                        WidgetCard(theme: theme, cornerRadius: 9, paddingH: 8, paddingV: 6) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack {
+                                    Text(fa
+                                         ? "امروز \(WidgetDateHelper.dayMonthShort(today, kind: primary))"
+                                         : "Today · \(WidgetDateHelper.dayMonthShort(today, kind: primary))")
+                                        .font(WidgetFont.bold(9.5))
+                                        .foregroundStyle(offset == 0 ? AnyShapeStyle(.primary) : AnyShapeStyle(theme.accent))
+                                        .lineLimit(1)
+                                        .truncationMode(.tail)
+                                    Spacer(minLength: 2)
+                                    Text(progress.percentText)
+                                        .font(WidgetFont.regular(9))
+                                        .monospacedDigit()
+                                        .foregroundStyle(.secondary)
+                                        .fixedSize()
+                                }
+                                GeometryReader { geo in
+                                    ZStack(alignment: .leading) {
+                                        Capsule().fill(theme.divider)
+                                        Capsule().fill(theme.accentBar)
+                                            .frame(width: max(3, geo.size.width * CGFloat(progress.fraction)))
+                                            .widgetAccentable()
+                                    }
+                                }
+                                .frame(height: 4)
+
+                                Text(progress.remainingText)
+                                    .font(WidgetFont.regular(8.5))
+                                    .foregroundStyle(.secondary)
                                     .lineLimit(1)
                                     .truncationMode(.tail)
-                                Spacer(minLength: 2)
-                                Text(progress.percentText)
-                                    .font(WidgetFont.regular(9))
-                                    .monospacedDigit()
-                                    .foregroundStyle(.secondary)
-                                    .fixedSize()
                             }
-                            GeometryReader { geo in
-                                ZStack(alignment: .leading) {
-                                    Capsule().fill(theme.divider)
-                                    Capsule().fill(theme.accentBar)
-                                        .frame(width: max(3, geo.size.width * CGFloat(progress.fraction)))
-                                        .widgetAccentable()
-                                }
-                            }
-                            .frame(height: 4)
-
-                            Text(progress.remainingText)
-                                .font(WidgetFont.regular(8.5))
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                                .truncationMode(.tail)
                         }
                     }
+                    .buttonStyle(.plain)
 
                     HStack(spacing: 8) {
                         HStack(spacing: 3) {
@@ -370,11 +377,10 @@ struct UpNextNowruzStripView: View {
 
     private func eventSubtitle(for event: WidgetAgendaItem) -> String {
         let fa = entry.fa
-        if let start = event.start {
-            let t = WidgetDateHelper.clockString(start, zone: entry.snapshot.timeZone, fa: fa)
-            return "\(t) · \(event.sourceLabel)"
-        }
-        return "\(fa ? "تمام‌روز" : "All day") · \(event.sourceLabel)"
+        let base = event.start.map { WidgetDateHelper.clockString($0, zone: entry.snapshot.timeZone, fa: fa) }
+            ?? (fa ? "تمام‌روز" : "All day")
+        let source = event.safeSourceLabel
+        return source.isEmpty ? base : "\(base) · \(source)"
     }
 }
 
@@ -554,21 +560,24 @@ struct WorldClocksDualBarView: View {
         WidgetContainerShell(entry: entry, deepLink: .today, padding: 11) { theme in
             let today = entry.today
             let fa = entry.fa
-            let tehran = TimeZone(identifier: "Asia/Tehran") ?? .gmt
-            let london = TimeZone(identifier: "Europe/London") ?? .gmt
-            let toronto = TimeZone(identifier: "America/New_York") ?? .gmt
-            let cities: [(name: String, zone: TimeZone)] = [
-                (fa ? "تهران" : "Tehran", tehran),
-                (fa ? "لندن" : "London", london),
-                (fa ? "تورنتو" : "Toronto", toronto)
-            ]
+            let raw = entry.worldClockCities
+            let defaults = WidgetSavedCity.defaultWorldClocks
+            let cities: [WidgetSavedCity] = (0..<3).map { idx in
+                idx < raw.count ? raw[idx] : defaults[idx]
+            }
             let rem = today.yearProgress(entry.primary).remaining
-            let diffMinutes = (tehran.secondsFromGMT(for: entry.date) - toronto.secondsFromGMT(for: entry.date)) / 60
+            let first = cities[0]
+            let last = cities[2]
+            let diffMinutes = (first.timeZone.secondsFromGMT(for: entry.date) - last.timeZone.secondsFromGMT(for: entry.date)) / 60
+            let diffSign = diffMinutes >= 0 ? "+" : "−"
             let diffH = abs(diffMinutes) / 60
             let diffM = abs(diffMinutes) % 60
+            let mmFa = diffM < 10 ? "۰\(digits(diffM))" : digits(diffM)
             let diffText = fa
-                ? "اختلاف تهران–تورنتو: +\(digits(diffH)):\(digits(diffM))"
-                : "Tehran–Toronto: +\(diffH)h \(diffM)m"
+                ? "اختلاف \(first.name(fa: true))–\(last.name(fa: true)): \(diffSign)\(digits(diffH)):\(mmFa)"
+                : (diffM == 0
+                    ? "\(first.name(fa: false))–\(last.name(fa: false)): \(diffSign)\(diffH)h"
+                    : "\(first.name(fa: false))–\(last.name(fa: false)): \(diffSign)\(diffH)h \(diffM)m")
 
             VStack(spacing: 7) {
                 HStack(spacing: 6) {
@@ -587,12 +596,13 @@ struct WorldClocksDualBarView: View {
 
                 HStack(spacing: 7) {
                     ForEach(Array(cities.enumerated()), id: \.offset) { _, city in
-                        let hour = CivilDay.calendar(.gregorian, city.zone).component(.hour, from: entry.date)
+                        let zone = city.timeZone
+                        let hour = CivilDay.calendar(.gregorian, zone).component(.hour, from: entry.date)
                         let isDay = (6..<19).contains(hour)
                         WidgetCard(theme: theme, cornerRadius: 11, paddingH: 9, paddingV: 8) {
                             VStack(alignment: .leading, spacing: 4) {
                                 HStack {
-                                    Text(city.name)
+                                    Text(city.name(fa: fa))
                                         .font(WidgetFont.bold(10.5))
                                         .lineLimit(1)
                                         .truncationMode(.tail)
@@ -601,12 +611,12 @@ struct WorldClocksDualBarView: View {
                                         .font(.system(size: 10))
                                         .foregroundStyle(theme.isMonochrome ? Color.primary : (isDay ? Color.orange : Color.indigo))
                                 }
-                                Text(WidgetDateHelper.clockString(entry.date, zone: city.zone, fa: fa))
+                                Text(WidgetDateHelper.clockString(entry.date, zone: zone, fa: fa))
                                     .font(WidgetFont.bold(17))
                                     .monospacedDigit()
                                     .lineLimit(1)
                                     .environment(\.layoutDirection, .leftToRight)
-                                Text(WidgetDateHelper.utcOffset(city.zone, at: entry.date))
+                                Text(WidgetDateHelper.utcOffset(zone, at: entry.date))
                                     .font(.system(size: 8.5, weight: .medium, design: .monospaced))
                                     .foregroundStyle(.secondary)
                                     .lineLimit(1)
@@ -625,7 +635,7 @@ struct WorldClocksDualBarView: View {
                         .lineLimit(1)
                         .truncationMode(.tail)
                     Spacer(minLength: 4)
-                    Text(fa ? "۲۷ منطقه زمانی" : "27 Time Zones")
+                    Text(fa ? "\(digits(WidgetWorldCityCatalog.all.count)) شهر" : "\(WidgetWorldCityCatalog.all.count) Cities")
                         .font(WidgetFont.bold(9))
                         .foregroundStyle(theme.accent)
                         .fixedSize()
@@ -727,12 +737,11 @@ struct QuickActionsOverdueRadarView: View {
     let entry: DalWidgetEntry
 
     var body: some View {
-        WidgetContainerShell(entry: entry, deepLink: .today, padding: 11) { theme in
+        WidgetContainerShell(entry: entry, deepLink: .today, padding: 15) { theme in
             let today = entry.today
             let fa = entry.fa
             let overdue = entry.snapshot.overdue
-            let topOverdue = Array(overdue.prefix(2))
-            let todayEventsCount = entry.snapshot.events(on: today).count
+            let topOverdue = Array(overdue.prefix(3))
 
             HStack(spacing: 10) {
                 // 2x2 Quick Action Pad
@@ -746,17 +755,23 @@ struct QuickActionsOverdueRadarView: View {
                         actionTile(title: fa ? "تقویم" : "Calendar", symbol: "calendar", tint: theme.accent, url: WidgetDeepLink.today.url, theme: theme)
                     }
                 }
-                .frame(width: 138)
+                .frame(width: 130)
 
                 // Overdue Radar
                 VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 4) {
-                        Text(fa ? "کارهای معوقه" : "Overdue Radar")
-                            .font(WidgetFont.bold(11))
+                    HStack(spacing: 5) {
+                        Text(fa ? "کارهای معوقه" : "Overdue")
+                            .font(WidgetFont.bold(10.5))
                             .lineLimit(1)
+                            .fixedSize()
+                        Text(WidgetDateHelper.dayMonthShort(today, kind: entry.primary))
+                            .font(WidgetFont.regular(9))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
                             .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                         Text(fa ? "\(digits(overdue.count)) باقی‌مانده" : "\(overdue.count) open")
-                            .font(WidgetFont.bold(9))
+                            .font(WidgetFont.bold(8.5))
                             .monospacedDigit()
                             .foregroundStyle(overdue.isEmpty ? .secondary : theme.overdueTint)
                             .padding(.horizontal, 6)
@@ -771,7 +786,7 @@ struct QuickActionsOverdueRadarView: View {
                                 .font(WidgetFont.regular(10.5))
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
-                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                         } else {
                             VStack(spacing: 7) {
                                 ForEach(topOverdue) { item in
@@ -787,22 +802,10 @@ struct QuickActionsOverdueRadarView: View {
                                     )
                                 }
                             }
-                            .frame(maxHeight: .infinity)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         }
                     }
                     .frame(maxHeight: .infinity)
-
-                    HStack {
-                        Text(WidgetDateHelper.dayMonthShort(today, kind: entry.primary))
-                            .font(WidgetFont.regular(9))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                        Spacer(minLength: 4)
-                        Text(fa ? "\(digits(todayEventsCount)) رویداد امروز" : "\(todayEventsCount) events today")
-                            .font(WidgetFont.regular(9))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
                 }
                 .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
             }

@@ -3,8 +3,8 @@ import SwiftUI
 import WidgetKit
 
 // MARK: - #10 Panoramic Desktop Studio Board (.systemExtraLarge)
-// User refinements: NO yellow circle; day added to top-right (RTL) month+year header;
-// expanded month grid fills vertical space between top header and bottom countdown bar with balanced margins.
+// User refinements: Accent-tinted circle around today; day added to top-right (RTL) month+year header;
+// independent per-widget month navigation; expanded month grid fills vertical space between top header and countdown bar.
 struct PanoramicDesktopBoardView: View {
     let entry: DalWidgetEntry
 
@@ -14,7 +14,7 @@ struct PanoramicDesktopBoardView: View {
             let tomorrow = today.adding(1)
             let fa = entry.fa
             let primary = entry.primary
-            let offset = entry.uiState.monthOffset
+            let offset = entry.uiState.monthOffset(for: WidgetKindID.panoramicBoard)
             let shownMonth = offset == 0 ? today : today.moveMonth(offset, primary)
             let headerMonthTitle = offset == 0
                 ? WidgetDateHelper.dayMonthYearTitle(today, kind: primary)
@@ -47,7 +47,7 @@ struct PanoramicDesktopBoardView: View {
                         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
 
                         HStack(spacing: 4) {
-                            Button(intent: StepWidgetMonthIntent(delta: -1)) {
+                            Button(intent: StepWidgetMonthIntent(delta: -1, widgetKind: WidgetKindID.panoramicBoard)) {
                                 Image(systemName: "chevron.left")
                                     .font(.system(size: 9, weight: .bold))
                                     .frame(width: 21, height: 21)
@@ -55,7 +55,7 @@ struct PanoramicDesktopBoardView: View {
                             }
                             .buttonStyle(.plain)
 
-                            Button(intent: StepWidgetMonthIntent(delta: 0)) {
+                            Button(intent: StepWidgetMonthIntent(delta: 0, widgetKind: WidgetKindID.panoramicBoard)) {
                                 Text(fa ? "امروز" : "Today")
                                     .font(WidgetFont.bold(9.5))
                                     .padding(.horizontal, 7)
@@ -64,7 +64,7 @@ struct PanoramicDesktopBoardView: View {
                             }
                             .buttonStyle(.plain)
 
-                            Button(intent: StepWidgetMonthIntent(delta: 1)) {
+                            Button(intent: StepWidgetMonthIntent(delta: 1, widgetKind: WidgetKindID.panoramicBoard)) {
                                 Image(systemName: "chevron.right")
                                     .font(.system(size: 9, weight: .bold))
                                     .frame(width: 21, height: 21)
@@ -84,7 +84,7 @@ struct PanoramicDesktopBoardView: View {
                             theme: theme,
                             compact: false,
                             expanded: true,
-                            showTodayCircle: false
+                            showTodayCircle: true
                         )
                         .frame(maxHeight: .infinity)
                     }
@@ -123,15 +123,10 @@ struct PanoramicDesktopBoardView: View {
                         }
                         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
 
-                        VStack(alignment: .trailing, spacing: 3) {
+                        if entry.snapshot.style.showWeather {
                             WidgetWeatherPill(weather: entry.snapshot.weather, fa: fa, theme: theme, compact: false)
-                            Text(WidgetDateHelper.utcOffset(entry.snapshot.timeZone, at: entry.date))
-                                .font(.system(size: 8.5, weight: .medium, design: .monospaced))
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                                .environment(\.layoutDirection, .leftToRight)
+                                .fixedSize()
                         }
-                        .fixedSize()
                     }
 
                     Divider().overlay(theme.divider)
@@ -260,9 +255,11 @@ struct YearGlancePaginatedBoardView: View {
             let persianYear = today.parts(.persian).year ?? 1405
 
             let todayItems = entry.snapshot.items(on: today)
+            let eventsCount = todayItems.filter { $0.kind == .event }.count
+            let tasksCount = todayItems.filter { $0.kind == .task }.count
             let pageSize = 6
             let totalPages = max(1, (todayItems.count + pageSize - 1) / pageSize)
-            let safePage = min(max(0, entry.uiState.agendaPage), totalPages - 1)
+            let safePage = min(max(0, entry.uiState.agendaPage(for: WidgetKindID.yearGlanceBoard)), totalPages - 1)
             let startIdx = safePage * pageSize
             let endIdx = min(todayItems.count, startIdx + pageSize)
             let pageItems = startIdx < endIdx ? Array(todayItems[startIdx..<endIdx]) : []
@@ -366,17 +363,18 @@ struct YearGlancePaginatedBoardView: View {
                                 .font(WidgetFont.bold(14))
                                 .lineLimit(1)
                                 .truncationMode(.tail)
-                            Text(fa
-                                 ? "\(digits(todayItems.count)) مورد امروز · ۶ مورد در هر صفحه"
-                                 : "\(todayItems.count) items today · 6 per page")
+                            Text(WidgetDateHelper.secondaryDate(today, primary: primary))
                                 .font(WidgetFont.regular(9.5))
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                                 .truncationMode(.tail)
+                                .environment(\.layoutDirection, primary == .persian ? .leftToRight : .rightToLeft)
                         }
                         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
 
-                        WidgetWeatherPill(weather: entry.snapshot.weather, fa: fa, theme: theme, compact: false)
+                        if entry.snapshot.style.showWeather {
+                            WidgetWeatherPill(weather: entry.snapshot.weather, fa: fa, theme: theme, compact: false)
+                        }
                     }
 
                     Divider().overlay(theme.divider)
@@ -384,12 +382,20 @@ struct YearGlancePaginatedBoardView: View {
                     HStack(spacing: 6) {
                         Text(fa ? "برنامه و کارهای امروز" : "Today’s Events & Tasks")
                             .font(WidgetFont.bold(11))
+                            .fixedSize()
+
+                        Text(fa
+                             ? "\(digits(eventsCount)) رویداد · \(digits(tasksCount)) کار"
+                             : "\(eventsCount) ev · \(tasksCount) tasks")
+                            .font(WidgetFont.regular(9.5))
+                            .foregroundStyle(.secondary)
                             .lineLimit(1)
+                            .truncationMode(.tail)
                             .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
 
                         if totalPages > 1 {
                             HStack(spacing: 5) {
-                                Button(intent: StepWidgetAgendaPageIntent(delta: -1, pageCount: totalPages)) {
+                                Button(intent: StepWidgetAgendaPageIntent(delta: -1, pageCount: totalPages, widgetKind: WidgetKindID.yearGlanceBoard)) {
                                     Image(systemName: "chevron.left")
                                         .font(.system(size: 8.5, weight: .bold))
                                         .frame(width: 19, height: 19)
@@ -403,7 +409,7 @@ struct YearGlancePaginatedBoardView: View {
                                     .foregroundStyle(.secondary)
                                     .fixedSize()
 
-                                Button(intent: StepWidgetAgendaPageIntent(delta: 1, pageCount: totalPages)) {
+                                Button(intent: StepWidgetAgendaPageIntent(delta: 1, pageCount: totalPages, widgetKind: WidgetKindID.yearGlanceBoard)) {
                                     Image(systemName: "chevron.right")
                                         .font(.system(size: 8.5, weight: .bold))
                                         .frame(width: 19, height: 19)
@@ -416,8 +422,8 @@ struct YearGlancePaginatedBoardView: View {
                         }
                     }
 
-                    // Expanded 6-Item Strictly Truncated Agenda Card
-                    WidgetCard(theme: theme, cornerRadius: 12, paddingH: 10, paddingV: 8) {
+                    // Top-Aligned 6-Item Strictly Truncated Agenda Card
+                    WidgetCard(theme: theme, cornerRadius: 12, paddingH: 10, paddingV: 9) {
                         if pageItems.isEmpty {
                             Text(fa ? "امروز برنامه یا کاری ثبت نشده" : "No events or tasks scheduled today")
                                 .font(WidgetFont.regular(11))
@@ -425,8 +431,8 @@ struct YearGlancePaginatedBoardView: View {
                                 .lineLimit(1)
                                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                         } else {
-                            VStack(spacing: 0) {
-                                ForEach(Array(pageItems.enumerated()), id: \.element.id) { idx, item in
+                            VStack(spacing: 7) {
+                                ForEach(pageItems) { item in
                                     WidgetAgendaRow(
                                         item: item,
                                         snapshot: entry.snapshot,
@@ -435,12 +441,6 @@ struct YearGlancePaginatedBoardView: View {
                                         metaSize: 9,
                                         interactive: true
                                     )
-                                    if idx < pageItems.count - 1 {
-                                        Spacer(minLength: 4)
-                                    }
-                                }
-                                if pageItems.count < pageSize {
-                                    Spacer(minLength: 0)
                                 }
                             }
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

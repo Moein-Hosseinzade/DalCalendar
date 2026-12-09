@@ -90,7 +90,7 @@ struct AgendaCommandCenterView: View {
             let showOverdueCard = !overdueItems.isEmpty
             let pageSize = showOverdueCard ? 4 : 5
             let totalPages = max(1, (todayItems.count + pageSize - 1) / pageSize)
-            let safePage = min(max(0, entry.uiState.agendaPage), totalPages - 1)
+            let safePage = min(max(0, entry.uiState.agendaPage(for: WidgetKindID.agendaCommandCenter)), totalPages - 1)
             let startIdx = safePage * pageSize
             let endIdx = min(todayItems.count, startIdx + pageSize)
             let visibleToday = startIdx < endIdx ? Array(todayItems[startIdx..<endIdx]) : []
@@ -141,7 +141,7 @@ struct AgendaCommandCenterView: View {
 
                         if totalPages > 1 {
                             HStack(spacing: 4) {
-                                Button(intent: StepWidgetAgendaPageIntent(delta: -1, pageCount: totalPages)) {
+                                Button(intent: StepWidgetAgendaPageIntent(delta: -1, pageCount: totalPages, widgetKind: WidgetKindID.agendaCommandCenter)) {
                                     Image(systemName: "chevron.left")
                                         .font(.system(size: 8, weight: .bold))
                                         .frame(width: 17, height: 17)
@@ -155,7 +155,7 @@ struct AgendaCommandCenterView: View {
                                     .foregroundStyle(.secondary)
                                     .fixedSize()
 
-                                Button(intent: StepWidgetAgendaPageIntent(delta: 1, pageCount: totalPages)) {
+                                Button(intent: StepWidgetAgendaPageIntent(delta: 1, pageCount: totalPages, widgetKind: WidgetKindID.agendaCommandCenter)) {
                                     Image(systemName: "chevron.right")
                                         .font(.system(size: 8, weight: .bold))
                                         .frame(width: 17, height: 17)
@@ -433,7 +433,8 @@ struct DailyTimeBlockingView: View {
                                                 .lineLimit(1)
                                                 .truncationMode(.tail)
                                                 .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-                                            Text("\(startText) – \(endText) · \(ev.sourceLabel)")
+                                            let source = ev.safeSourceLabel
+                                            Text(source.isEmpty ? "\(startText) – \(endText)" : "\(startText) – \(endText) · \(source)")
                                                 .font(WidgetFont.regular(8.5))
                                                 .monospacedDigit()
                                                 .foregroundStyle(.secondary)

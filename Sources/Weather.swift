@@ -10,6 +10,27 @@ struct WeatherCity: Codable, Hashable, Identifiable {
     let countryFa: String
     let lat: Double
     let lon: Double
+    let tz: String?
+
+    init(
+        id: String,
+        en: String,
+        fa: String,
+        countryEn: String,
+        countryFa: String,
+        lat: Double,
+        lon: Double,
+        tz: String? = nil
+    ) {
+        self.id = id
+        self.en = en
+        self.fa = fa
+        self.countryEn = countryEn
+        self.countryFa = countryFa
+        self.lat = lat
+        self.lon = lon
+        self.tz = tz
+    }
 
     static let tehran = WeatherCity(
         id: "tehran-ir",
@@ -18,8 +39,20 @@ struct WeatherCity: Codable, Hashable, Identifiable {
         countryEn: "Iran",
         countryFa: "ایران",
         lat: 35.6892,
-        lon: 51.3890
+        lon: 51.3890,
+        tz: "Asia/Tehran"
     )
+
+    var resolvedTimeZoneID: String {
+        if let tz, !tz.isEmpty, TimeZone(identifier: tz) != nil {
+            return tz
+        }
+        let approxHours = max(-12, min(14, Int((lon / 15.0).rounded())))
+        if approxHours == 0 { return "GMT" }
+        // POSIX Etc/GMT signs are inverted relative to UTC.
+        let sign = approxHours > 0 ? "-" : "+"
+        return "Etc/GMT\(sign)\(abs(approxHours))"
+    }
 
     func cityName(persian: Bool) -> String {
         persian && !fa.isEmpty ? fa : en
@@ -674,6 +707,7 @@ enum WeatherCityCatalog {
             let admin1: String?
             let latitude: Double
             let longitude: Double
+            let timezone: String?
         }
         let results: [Item]?
     }
@@ -707,7 +741,8 @@ enum WeatherCityCatalog {
                 countryEn: country,
                 countryFa: country,
                 lat: item.latitude,
-                lon: item.longitude
+                lon: item.longitude,
+                tz: item.timezone
             )
         }
     }

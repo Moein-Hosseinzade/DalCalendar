@@ -34,6 +34,22 @@ struct WidgetAgendaItem: Codable, Equatable, Identifiable, Sendable {
     var sourceLabel: String
     var isApple: Bool
 
+    var safeSourceLabel: String {
+        Self.sanitizedSourceLabel(sourceLabel)
+    }
+
+    static func sanitizedSourceLabel(_ raw: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "" }
+        let cleaned = trimmed.replacingOccurrences(
+            of: #"\S+@\S+\.\S+"#,
+            with: "",
+            options: .regularExpression
+        )
+        .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "()[]·•-–—:,")))
+        return cleaned
+    }
+
     var accentColor: Color {
         if let hex = colorHex {
             return Color(
@@ -556,16 +572,216 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     }
 }
 
+struct WidgetSavedCity: Codable, Equatable, Identifiable, Sendable {
+    var id: String
+    var fa: String
+    var en: String
+    var tz: String
+    var countryEn: String = ""
+    var countryFa: String = ""
+
+    var timeZone: TimeZone {
+        TimeZone(identifier: tz) ?? .gmt
+    }
+
+    func name(fa: Bool) -> String {
+        fa && !self.fa.isEmpty ? self.fa : en
+    }
+
+    static let tehran = WidgetSavedCity(id: "tehran-ir", fa: "تهران", en: "Tehran", tz: "Asia/Tehran", countryEn: "Iran", countryFa: "ایران")
+    static let london = WidgetSavedCity(id: "london-gb", fa: "لندن", en: "London", tz: "Europe/London", countryEn: "United Kingdom", countryFa: "بریتانیا")
+    static let toronto = WidgetSavedCity(id: "toronto-ca", fa: "تورنتو", en: "Toronto", tz: "America/Toronto", countryEn: "Canada", countryFa: "کانادا")
+
+    static let defaultWorldClocks: [WidgetSavedCity] = [.tehran, .london, .toronto]
+}
+
+enum WidgetWorldCityCatalog {
+    private struct BundledEntry: Decodable {
+        let id: String
+        let en: String
+        let fa: String
+        let countryEn: String?
+        let countryFa: String?
+        let tz: String?
+    }
+
+    private static let fallback: [WidgetSavedCity] = [
+        .tehran,
+        .london,
+        .toronto,
+        WidgetSavedCity(id: "new-york-us", fa: "نیویورک", en: "New York", tz: "America/New_York", countryEn: "United States", countryFa: "آمریکا"),
+        WidgetSavedCity(id: "los-angeles-us", fa: "لس‌آنجلس", en: "Los Angeles", tz: "America/Los_Angeles", countryEn: "United States", countryFa: "آمریکا"),
+        WidgetSavedCity(id: "chicago-us", fa: "شیکاگو", en: "Chicago", tz: "America/Chicago", countryEn: "United States", countryFa: "آمریکا"),
+        WidgetSavedCity(id: "vancouver-ca", fa: "ونکوور", en: "Vancouver", tz: "America/Vancouver", countryEn: "Canada", countryFa: "کانادا"),
+        WidgetSavedCity(id: "dubai-ae", fa: "دبی", en: "Dubai", tz: "Asia/Dubai", countryEn: "United Arab Emirates", countryFa: "امارات"),
+        WidgetSavedCity(id: "berlin-de", fa: "برلین", en: "Berlin", tz: "Europe/Berlin", countryEn: "Germany", countryFa: "آلمان"),
+        WidgetSavedCity(id: "paris-fr", fa: "پاریس", en: "Paris", tz: "Europe/Paris", countryEn: "France", countryFa: "فرانسه"),
+        WidgetSavedCity(id: "amsterdam-nl", fa: "آمستردام", en: "Amsterdam", tz: "Europe/Amsterdam", countryEn: "Netherlands", countryFa: "هلند"),
+        WidgetSavedCity(id: "istanbul-tr", fa: "استانبول", en: "Istanbul", tz: "Europe/Istanbul", countryEn: "Turkey", countryFa: "ترکیه"),
+        WidgetSavedCity(id: "zurich-ch", fa: "زوریخ", en: "Zurich", tz: "Europe/Zurich", countryEn: "Switzerland", countryFa: "سوئیس"),
+        WidgetSavedCity(id: "stockholm-se", fa: "استکهلم", en: "Stockholm", tz: "Europe/Stockholm", countryEn: "Sweden", countryFa: "سوئد"),
+        WidgetSavedCity(id: "tokyo-jp", fa: "توکیو", en: "Tokyo", tz: "Asia/Tokyo", countryEn: "Japan", countryFa: "ژاپن"),
+        WidgetSavedCity(id: "sydney-au", fa: "سیدنی", en: "Sydney", tz: "Australia/Sydney", countryEn: "Australia", countryFa: "استرالیا")
+    ]
+
+    private static let priorityIDs: [String] = [
+        "tehran-ir", "london-gb", "toronto-ca", "new-york-us",
+        "los-angeles-us", "dubai-ae", "istanbul-tr", "berlin-de",
+        "paris-fr", "vancouver-ca", "tokyo-jp", "sydney-au"
+    ]
+
+    /// Lazily loaded once from bundled cities.json (~47 KB, <1 ms parse); zero impact on front-face renders.
+    static let all: [WidgetSavedCity] = loadBundled()
+
+    private static func loadBundled() -> [WidgetSavedCity] {
+        let candidates: [URL?] = [
+            Bundle.main.url(forResource: "cities", withExtension: "json"),
+            URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("Resources/cities.json")
+        ]
+        for case let url? in candidates {
+            if let data = try? Data(contentsOf: url),
+               let entries = try? JSONDecoder().decode([BundledEntry].self, from: data),
+               !entries.isEmpty {
+                let mapped = entries.compactMap { e -> WidgetSavedCity? in
+                    guard let tz = e.tz, !tz.isEmpty, TimeZone(identifier: tz) != nil else { return nil }
+                    return WidgetSavedCity(
+                        id: e.id,
+                        fa: e.fa,
+                        en: e.en,
+                        tz: tz,
+                        countryEn: e.countryEn ?? "",
+                        countryFa: e.countryFa ?? ""
+                    )
+                }
+                if !mapped.isEmpty {
+                    let byID = Dictionary(uniqueKeysWithValues: mapped.map { ($0.id, $0) })
+                    let head = priorityIDs.compactMap { byID[$0] }
+                    let headSet = Set(head.map(\.id))
+                    let rest = mapped.filter { !headSet.contains($0.id) }
+                    return head + rest
+                }
+            }
+        }
+        return fallback
+    }
+
+    static func city(for idOrTZ: String) -> WidgetSavedCity? {
+        if let exact = all.first(where: { $0.id == idOrTZ }) { return exact }
+        if let byTZ = all.first(where: { $0.tz == idOrTZ }) { return byTZ }
+        return nil
+    }
+
+    static func normalizeSearch(_ text: String) -> String {
+        let folded = text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+        var out = String()
+        out.reserveCapacity(folded.count)
+        var lastWasSpace = true
+        for scalar in folded.unicodeScalars {
+            switch scalar.value {
+            case 0x0622, 0x0623, 0x0625, 0x0671:
+                out.unicodeScalars.append(UnicodeScalar(0x0627)!)
+                lastWasSpace = false
+            case 0x064A, 0x0649:
+                out.unicodeScalars.append(UnicodeScalar(0x06CC)!)
+                lastWasSpace = false
+            case 0x0643:
+                out.unicodeScalars.append(UnicodeScalar(0x06A9)!)
+                lastWasSpace = false
+            case 0x0629, 0x06C0:
+                out.unicodeScalars.append(UnicodeScalar(0x0647)!)
+                lastWasSpace = false
+            case 0x200C, 0x200D, 0x0640:
+                if !lastWasSpace { out.append(" "); lastWasSpace = true }
+            default:
+                if CharacterSet.alphanumerics.contains(scalar) {
+                    out.unicodeScalars.append(scalar)
+                    lastWasSpace = false
+                } else if !lastWasSpace {
+                    out.append(" ")
+                    lastWasSpace = true
+                }
+            }
+        }
+        return out.trimmingCharacters(in: .whitespaces)
+    }
+
+    static func search(query: String) -> [WidgetSavedCity] {
+        let needle = normalizeSearch(query)
+        guard !needle.isEmpty else { return all }
+        let compactNeedle = needle.replacingOccurrences(of: " ", with: "")
+        var ranked: [(rank: Int, index: Int, city: WidgetSavedCity)] = []
+        for (index, city) in all.enumerated() {
+            let en = normalizeSearch(city.en)
+            let fa = normalizeSearch(city.fa)
+            let cEn = normalizeSearch(city.countryEn)
+            let cFa = normalizeSearch(city.countryFa)
+            let enCompact = en.replacingOccurrences(of: " ", with: "")
+            let faCompact = fa.replacingOccurrences(of: " ", with: "")
+            if en.hasPrefix(needle) || fa.hasPrefix(needle) || enCompact.hasPrefix(compactNeedle) || faCompact.hasPrefix(compactNeedle) {
+                ranked.append((0, index, city))
+            } else if en.contains(needle) || fa.contains(needle) || enCompact.contains(compactNeedle) || faCompact.contains(compactNeedle) {
+                ranked.append((1, index, city))
+            } else if cEn.contains(needle) || cFa.contains(needle) {
+                ranked.append((2, index, city))
+            }
+        }
+        return ranked.sorted { a, b in
+            a.rank != b.rank ? a.rank < b.rank : a.index < b.index
+        }.map(\.city)
+    }
+}
+
 struct WidgetUIState: Codable, Equatable, Sendable {
     var dayISO: String = ""
     var monthOffset: Int = 0
     var agendaPage: Int = 0
+    var monthOffsets: [String: Int] = [:]
+    var agendaPages: [String: Int] = [:]
+
+    enum CodingKeys: String, CodingKey {
+        case dayISO, monthOffset, agendaPage, monthOffsets, agendaPages
+    }
+
+    init(
+        dayISO: String = "",
+        monthOffset: Int = 0,
+        agendaPage: Int = 0,
+        monthOffsets: [String: Int] = [:],
+        agendaPages: [String: Int] = [:]
+    ) {
+        self.dayISO = dayISO
+        self.monthOffset = monthOffset
+        self.agendaPage = agendaPage
+        self.monthOffsets = monthOffsets
+        self.agendaPages = agendaPages
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        dayISO = try c.decodeIfPresent(String.self, forKey: .dayISO) ?? ""
+        monthOffset = try c.decodeIfPresent(Int.self, forKey: .monthOffset) ?? 0
+        agendaPage = try c.decodeIfPresent(Int.self, forKey: .agendaPage) ?? 0
+        monthOffsets = try c.decodeIfPresent([String: Int].self, forKey: .monthOffsets) ?? [:]
+        agendaPages = try c.decodeIfPresent([String: Int].self, forKey: .agendaPages) ?? [:]
+    }
+
+    func monthOffset(for widgetKind: String) -> Int {
+        guard !widgetKind.isEmpty else { return monthOffset }
+        return monthOffsets[widgetKind] ?? 0
+    }
+
+    func agendaPage(for widgetKind: String) -> Int {
+        guard !widgetKind.isEmpty else { return agendaPage }
+        return agendaPages[widgetKind] ?? 0
+    }
 
     mutating func normalize(for today: CivilDay) {
         if dayISO != today.iso {
             dayISO = today.iso
             monthOffset = 0
             agendaPage = 0
+            monthOffsets = [:]
+            agendaPages = [:]
         }
     }
 }
@@ -718,22 +934,36 @@ enum WidgetSharedStore {
         return changed
     }
 
-    static func stepMonthOffset(by delta: Int, today: CivilDay, base: URL? = nil) {
+    static func stepMonthOffset(by delta: Int, today: CivilDay, widgetKind: String = "", base: URL? = nil) {
         var ui = loadUIState(for: today, base: base)
-        ui.monthOffset = max(-12, min(12, ui.monthOffset + delta))
+        if widgetKind.isEmpty {
+            ui.monthOffset = max(-12, min(12, ui.monthOffset + delta))
+        } else {
+            let current = ui.monthOffsets[widgetKind] ?? 0
+            ui.monthOffsets[widgetKind] = max(-12, min(12, current + delta))
+        }
         _ = saveUIState(ui, base: base)
     }
 
-    static func resetMonthOffset(today: CivilDay, base: URL? = nil) {
+    static func resetMonthOffset(today: CivilDay, widgetKind: String = "", base: URL? = nil) {
         var ui = loadUIState(for: today, base: base)
-        ui.monthOffset = 0
+        if widgetKind.isEmpty {
+            ui.monthOffset = 0
+        } else {
+            ui.monthOffsets[widgetKind] = 0
+        }
         _ = saveUIState(ui, base: base)
     }
 
-    static func stepAgendaPage(by delta: Int, pageCount: Int, today: CivilDay, base: URL? = nil) {
+    static func stepAgendaPage(by delta: Int, pageCount: Int, today: CivilDay, widgetKind: String = "", base: URL? = nil) {
         var ui = loadUIState(for: today, base: base)
         let total = max(1, pageCount)
-        ui.agendaPage = (ui.agendaPage + delta + total * 10) % total
+        if widgetKind.isEmpty {
+            ui.agendaPage = (ui.agendaPage + delta + total * 10) % total
+        } else {
+            let current = ui.agendaPages[widgetKind] ?? 0
+            ui.agendaPages[widgetKind] = (current + delta + total * 10) % total
+        }
         _ = saveUIState(ui, base: base)
     }
 
@@ -829,7 +1059,7 @@ enum WidgetSnapshotSync {
                 }
                 let source: String
                 if let apple = item.apple {
-                    source = apple.calendarTitle.isEmpty ? (fa ? "مک" : "Apple") : apple.calendarTitle
+                    source = WidgetAgendaItem.sanitizedSourceLabel(apple.calendarTitle)
                 } else {
                     source = fa ? "محلی" : "Local"
                 }
@@ -856,7 +1086,7 @@ enum WidgetSnapshotSync {
         let overdueItems = agenda.overdue(before: today, zone: zone).map { item -> WidgetAgendaItem in
             let source: String
             if let apple = item.apple {
-                source = apple.calendarTitle.isEmpty ? (fa ? "یادآور" : "Reminders") : apple.calendarTitle
+                source = WidgetAgendaItem.sanitizedSourceLabel(apple.calendarTitle)
             } else {
                 source = fa ? "محلی" : "Local"
             }

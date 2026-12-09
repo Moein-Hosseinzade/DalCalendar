@@ -71,7 +71,7 @@ struct WidgetChecks {
         precondition(agenda.items.first { $0.id == tk1.id }?.done == true, "Host agenda task should now be done")
         precondition(WidgetSharedStore.loadPendingActions(base: tmp).isEmpty, "Pending actions queue should be drained")
 
-        // 3. UI State stepping & day-change normalization
+        // 3. UI State stepping (global + per-widget isolation) & day-change normalization
         WidgetSharedStore.stepMonthOffset(by: 1, today: today, base: tmp)
         WidgetSharedStore.stepAgendaPage(by: 1, pageCount: 2, today: today, base: tmp)
         let ui1 = WidgetSharedStore.loadUIState(for: today, base: tmp)
@@ -80,8 +80,27 @@ struct WidgetChecks {
         WidgetSharedStore.resetMonthOffset(today: today, base: tmp)
         precondition(WidgetSharedStore.loadUIState(for: today, base: tmp).monthOffset == 0, "Reset month offset failed")
 
+        WidgetSharedStore.stepMonthOffset(by: -2, today: today, widgetKind: "DalCalendarWidget05_CompactMonthGrid", base: tmp)
+        WidgetSharedStore.stepMonthOffset(by: 1, today: today, widgetKind: "DalCalendarWidget10_PanoramicBoard", base: tmp)
+        WidgetSharedStore.stepAgendaPage(by: 1, pageCount: 3, today: today, widgetKind: "DalCalendarWidget09_AgendaCommandCenter", base: tmp)
+        let isolated = WidgetSharedStore.loadUIState(for: today, base: tmp)
+        precondition(isolated.monthOffset(for: "DalCalendarWidget05_CompactMonthGrid") == -2, "Widget #5 month offset should stay isolated")
+        precondition(isolated.monthOffset(for: "DalCalendarWidget10_PanoramicBoard") == 1, "Widget #10 month offset should stay isolated")
+        precondition(isolated.agendaPage(for: "DalCalendarWidget09_AgendaCommandCenter") == 1, "Widget #9 agenda page should persist")
+        precondition(isolated.agendaPage(for: "DalCalendarWidget20_YearGlanceBoard") == 0, "Widget #20 agenda page should stay independent")
+
+        WidgetSharedStore.resetMonthOffset(today: today, widgetKind: "DalCalendarWidget05_CompactMonthGrid", base: tmp)
+        let afterReset5 = WidgetSharedStore.loadUIState(for: today, base: tmp)
+        precondition(afterReset5.monthOffset(for: "DalCalendarWidget05_CompactMonthGrid") == 0, "Widget #5 reset should return to current month")
+        precondition(afterReset5.monthOffset(for: "DalCalendarWidget10_PanoramicBoard") == 1, "Resetting Widget #5 must not reset Widget #10")
+
         let nextDayUI = WidgetSharedStore.loadUIState(for: today.adding(1), base: tmp)
-        precondition(nextDayUI.monthOffset == 0 && nextDayUI.agendaPage == 0, "UI state should reset on day rollover")
+        precondition(
+            nextDayUI.monthOffset == 0 && nextDayUI.agendaPage == 0
+                && nextDayUI.monthOffset(for: "DalCalendarWidget10_PanoramicBoard") == 0
+                && nextDayUI.agendaPage(for: "DalCalendarWidget09_AgendaCommandCenter") == 0,
+            "UI state should reset on day rollover"
+        )
 
         // 4. Deep link URL round-trip
         let links: [WidgetDeepLink] = [
@@ -132,7 +151,15 @@ struct WidgetChecks {
         options.resetWidgetStyle()
         precondition(options.widgetStyle.preset == .system && options.widgetShowDots && options.widgetShowCompletedTasks, "resetWidgetStyle failed")
 
-        // 6. Post-update widget extension reconcile policy
+        // 6. Post-update widget extension reconcile policy, account email sanitization & 233-city widget search catalog
+        precondition(WidgetAgendaItem.sanitizedSourceLabel("user.name@gmail.com").isEmpty, "Email calendar title should be stripped")
+        precondition(WidgetAgendaItem.sanitizedSourceLabel("Work (user@example.com)") == "Work", "Inline email should be stripped while preserving calendar name")
+        precondition(WidgetAgendaItem.sanitizedSourceLabel("یادآور") == "یادآور", "Non-email source label should be preserved")
+        precondition(WidgetWorldCityCatalog.all.count >= 200, "Widget city catalog should load all bundled Weather cities")
+        precondition(WidgetWorldCityCatalog.search(query: "مشهد").first?.id == "mashhad-ir", "Persian city search should find Mashhad")
+        precondition(WidgetWorldCityCatalog.search(query: "tokyo").first?.id == "tokyo-jp", "English city search should find Tokyo")
+        precondition(WidgetWorldCityCatalog.city(for: "london-gb")?.tz == "Europe/London", "City lookup should resolve verified IANA timezone")
+
         precondition(WidgetSnapshotSync.extensionSyncAction(previousBuild: nil, currentBuild: "70") == .registerOnly, "Fresh install should registerOnly")
         precondition(WidgetSnapshotSync.extensionSyncAction(previousBuild: "69", currentBuild: "70") == .hardReloadAfterUpgrade, "Build change should hardReloadAfterUpgrade")
         precondition(WidgetSnapshotSync.extensionSyncAction(previousBuild: "70", currentBuild: "70") == .none, "Same build should be .none")

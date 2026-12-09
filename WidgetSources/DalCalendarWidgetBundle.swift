@@ -48,7 +48,7 @@ struct DalWidget04_TodayAgendaSplit: Widget {
 }
 
 struct DalWidget05_CompactMonthGrid: Widget {
-    let kind = "DalCalendarWidget05_CompactMonthGrid"
+    let kind = WidgetKindID.compactMonthGrid
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: DalWidgetProvider()) { CompactMonthMiniGridView(entry: $0) }
             .configurationDisplayName("5. Compact Month Mini-Grid")
@@ -92,7 +92,7 @@ struct DalWidget08_FullMonthlyGlass: Widget {
 }
 
 struct DalWidget09_AgendaCommandCenter: Widget {
-    let kind = "DalCalendarWidget09_AgendaCommandCenter"
+    let kind = WidgetKindID.agendaCommandCenter
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: DalWidgetProvider()) { AgendaCommandCenterView(entry: $0) }
             .configurationDisplayName("9. Agenda Command Center")
@@ -103,7 +103,7 @@ struct DalWidget09_AgendaCommandCenter: Widget {
 }
 
 struct DalWidget10_PanoramicBoard: Widget {
-    let kind = "DalCalendarWidget10_PanoramicBoard"
+    let kind = WidgetKindID.panoramicBoard
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: DalWidgetProvider()) { PanoramicDesktopBoardView(entry: $0) }
             .configurationDisplayName("10. Panoramic Studio Board")
@@ -136,13 +136,15 @@ struct DalWidget12_FocusedChecklist: Widget {
 }
 
 struct DalWidget13_WeatherDualTime: Widget {
-    let kind = "DalCalendarWidget13_WeatherDualTime"
+    let kind = WidgetKindID.weatherDualTime
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: kind, provider: DalWidgetProvider(periodicMinutes: 15)) { WeatherDualTimeTileView(entry: $0) }
-            .configurationDisplayName("13. Weather & Dual-Time Tile")
-            .description("Live weather paired with Tehran and secondary timezone clocks.")
-            .supportedFamilies([.systemSmall])
-            .contentMarginsDisabled()
+        AppIntentConfiguration(kind: kind, intent: DualTimeWidgetConfigurationIntent.self, provider: DualTimeWidgetProvider()) {
+            WeatherDualTimeTileView(entry: $0)
+        }
+        .configurationDisplayName("13. Weather & Dual-Time Tile")
+        .description("Live weather paired with local time and a configurable city clock (right-click → Edit Widget).")
+        .supportedFamilies([.systemSmall])
+        .contentMarginsDisabled()
     }
 }
 
@@ -158,13 +160,15 @@ struct DalWidget14_WeekStripAgenda: Widget {
 }
 
 struct DalWidget15_WorldClocksBar: Widget {
-    let kind = "DalCalendarWidget15_WorldClocksBar"
+    let kind = WidgetKindID.worldClocksBar
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: kind, provider: DalWidgetProvider(periodicMinutes: 15)) { WorldClocksDualBarView(entry: $0) }
-            .configurationDisplayName("15. World Clocks & Dual Date")
-            .description("Three-city timezone bar (Tehran, London, Toronto) with dual date.")
-            .supportedFamilies([.systemMedium])
-            .contentMarginsDisabled()
+        AppIntentConfiguration(kind: kind, intent: WorldClocksWidgetConfigurationIntent.self, provider: WorldClocksWidgetProvider()) {
+            WorldClocksDualBarView(entry: $0)
+        }
+        .configurationDisplayName("15. World Clocks & Dual Date")
+        .description("Three configurable world city clocks with dual date (right-click → Edit Widget).")
+        .supportedFamilies([.systemMedium])
+        .contentMarginsDisabled()
     }
 }
 
@@ -213,7 +217,7 @@ struct DalWidget19_TimeBlocking: Widget {
 }
 
 struct DalWidget20_YearGlanceBoard: Widget {
-    let kind = "DalCalendarWidget20_YearGlanceBoard"
+    let kind = WidgetKindID.yearGlanceBoard
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: DalWidgetProvider()) { YearGlancePaginatedBoardView(entry: $0) }
             .configurationDisplayName("20. Year-at-a-Glance Board")

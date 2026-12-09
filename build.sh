@@ -60,6 +60,7 @@ widget_appex="$app/PlugIns/DalCalendarWidget.appex"
 widget_contents="$widget_appex/Contents"
 mkdir -p "$widget_contents/MacOS" "$widget_contents/Resources/Fonts"
 cp Resources/Fonts/Vazirmatn-Regular.ttf Resources/Fonts/Vazirmatn-Bold.ttf "$widget_contents/Resources/Fonts/"
+cp Resources/cities.json "$widget_contents/Resources/cities.json"
 cp WidgetSources/Info.plist "$widget_contents/Info.plist"
 app_version=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Info.plist)
 app_build=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" Info.plist)

@@ -2,6 +2,45 @@
 
 ---
 
+## 1.9.2 (build 71) — 2026-12-09
+
+### Added
+
+- No additions.
+
+### Modified
+
+- **Widget #11 (`TearOffCalendarPosterView`) Optical Centering & Weather Strip (`SmallWidgets.swift`, `WidgetPreferences.swift`)**:
+  - Optically centered the large day numeral vertically by compensating for `Vazirmatn-Bold`’s deep descender metrics (`-13 pt` top / `-20.5 pt` bottom without weather; `-12 pt` / `-19 pt` with weather).
+  - Added a slim weather strip (icon, temperature, and city) right below the center section above the secondary date footer whenever weather is enabled, automatically collapsing and expanding the day numeral back to dead-center (`48 pt`) when weather is disabled.
+  - Updated the **Poster** live preview in **Settings → Widgets** to match the new layout.
+- **Widget #1 (`TodayGlassTileView`) Header Weather (`SmallWidgets.swift`)**:
+  - Added a clean borderless weather readout (icon + temperature) to the trailing top corner (top-left in Persian RTL, top-right in English LTR) whenever weather is enabled, keeping the holiday/occasion indicator neatly paired with the weekday label.
+- **Independent Per-Widget Month & Page Navigation (`WidgetSnapshot.swift`, `WidgetIntents.swift`, `MediumWidgets.swift`, `LargeWidgets.swift`, `ExtraLargeWidgets.swift`, `DalCalendarWidgetBundle.swift`)**:
+  - Keyed `WidgetUIState` month offsets and agenda pages per widget kind (`monthOffsets`, `agendaPages`) and targeted `WidgetCenter.shared.reloadTimelines(ofKind:)` so changing the month on Widget #5 no longer changes Widget #10 (and agenda paging on Widget #9 stays independent of Widget #20).
+- **Widget #5 (`CompactMonthMiniGridView`) Tap-Today-to-Reset (`MediumWidgets.swift`)**:
+  - Made today’s date (`امروز ۱۸ آذر` card and secondary today date subtitle) interactive so clicking it jumps Widget #5 straight back to the current month.
+- **Widget #10 (`PanoramicDesktopBoardView`) Today Circle & Cleaner Header (`ExtraLargeWidgets.swift`, `WidgetComponents.swift`)**:
+  - Added a subtle accent-tinted circle around the current day in Widget #10’s monthly grid (`showTodayCircle: true`).
+  - Removed the `UTC` timezone offset label below the weather pill in Widget #10’s top-left header.
+- **Widget #20 (`YearGlancePaginatedBoardView`) Top-Aligned Agenda & Cleaner Subtitle (`ExtraLargeWidgets.swift`)**:
+  - Removed the inter-row `Spacer`s so events and tasks stay neatly stacked at the top of the agenda card instead of stretching apart when fewer than 6 items exist.
+  - Replaced the confusing `"6 per page"` subtitle with today’s secondary date (`Dec 9, 2026`) and moved the clean event/task counts beside the agenda section header (`‹ 1/N ›` paging still appears automatically only when more than 6 items exist).
+- **Hide Account Email Addresses on All Widgets (`WidgetSnapshot.swift`, `MediumWidgets.swift`, `LargeWidgets.swift`, `WidgetComponents.swift`)**:
+  - Stripped email addresses (such as Google/Apple account calendar titles) from widget event and task source subtitles across all widgets (including Widget #6, Widget #19, and agenda rows) without leaving stray separators.
+- **Widgets #13 & #15 Native macOS “Edit Widget” 233-City Searchable Picker (`SmallWidgets.swift`, `MediumWidgets.swift`, `WidgetIntents.swift`, `WidgetTimeline.swift`, `DalCalendarWidgetBundle.swift`, `WidgetSnapshot.swift`, `Weather.swift`, `cities.json`, `build.sh`)**:
+  - Added verified IANA timezone IDs (`tz`) to all **233** bundled Weather cities in `Resources/cities.json` (bundled into the widget extension, ~47 KB lazy-loaded once with zero impact on widget performance) and parsed `timezone` from Open-Meteo geocoding responses.
+  - Upgraded **Widget #13 (`WeatherDualTimeTileView`)** and **Widget #15 (`WorldClocksDualBarView`)** to native `AppIntentConfiguration` (`DualTimeWidgetConfigurationIntent` / `WorldClocksWidgetConfigurationIntent` + `WidgetCityEntity` + Persian/English `EntityStringQuery`): right-click either widget → **Edit Widget** to search and pick from all 233 cities natively, persisted by macOS across reboots and independently per widget instance.
+  - Swapped **Widget #13**’s clock rows so the first row shows local time (`محلی` / `Local`) and the second row shows the configured city (defaulting to Tehran), and made **Widget #15**’s bottom time-difference label (`اختلاف شهر ۱–شهر ۳`) update dynamically for any chosen cities.
+- **Widget #17 (`QuickActionsOverdueRadarView`) Margins, Top-Aligned List & Header Cleanup (`MediumWidgets.swift`)**:
+  - Increased outer margins by `+4 pt` on all four sides (`11 → 15 pt`).
+  - Top-aligned the overdue tasks list inside its card (up to 3 items).
+  - Moved today’s short date (`۱۸ آذر`) into the top header beside **کارهای معوقه** and removed the bottom `"2 events today"` footer row.
+
+### Removed
+
+- No removals.
+
 ## 1.9.1 (build 70) — 2026-12-08
 
 ### Added

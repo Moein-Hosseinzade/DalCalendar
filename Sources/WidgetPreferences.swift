@@ -519,6 +519,7 @@ struct WidgetPreferences: View {
         let dayNum = today.parts(primary).day ?? 17
         let dayStr = primary == .persian ? digits(dayNum) : String(dayNum)
         let weekday = sampleWeekday(today, fa: fa)
+        let showWeather = opt.weatherEnabled && opt.widgetShowWeather
 
         return VStack(spacing: 0) {
             HStack {
@@ -537,14 +538,40 @@ struct WidgetPreferences: View {
             .padding(.bottom, 8)
             .background(accentBarColor)
 
-            Spacer(minLength: 2)
+            VStack(spacing: 0) {
+                Spacer(minLength: 4)
 
-            Text(dayStr)
-                .font(vaz(46, bold: true))
-                .monospacedDigit()
-                .lineLimit(1)
+                Text(dayStr)
+                    .font(vaz(showWeather ? 44 : 48, bold: true))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .padding(.top, showWeather ? -12 : -13)
+                    .padding(.bottom, showWeather ? -19 : -20.5)
 
-            Spacer(minLength: 2)
+                Spacer(minLength: 4)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            if showWeather {
+                Divider().overlay(dividerColor.opacity(0.75))
+                HStack(spacing: 4) {
+                    Image(systemName: weather.snapshot?.condition.symbolName ?? "sun.max.fill")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.orange)
+                    Text(fa ? "۱۲°" : "12°")
+                        .font(vaz(10, bold: true))
+                        .monospacedDigit()
+                    Text(opt.weatherCity.cityName(persian: fa))
+                        .font(vaz(9.5))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 4.5)
+                .background(cardFill.opacity(0.55))
+            }
 
             Divider().overlay(dividerColor)
 

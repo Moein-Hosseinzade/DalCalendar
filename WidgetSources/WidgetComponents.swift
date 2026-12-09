@@ -487,7 +487,7 @@ struct WidgetAgendaRow: View {
             }
             return (snapshot.fa ? "تمام‌روز" : "All day", false)
         }
-        return (item.sourceLabel, false)
+        return (item.safeSourceLabel, false)
     }
 
     var body: some View {
@@ -627,12 +627,18 @@ struct WidgetMonthGridView: View {
                         VStack(spacing: dotSpacing) {
                             ZStack {
                                 if isToday && showTodayCircle {
+                                    let ringSize: CGFloat = expanded ? (weekRows.count >= 6 ? 30 : 34) : cellHeight + 2
                                     Circle()
-                                        .fill(theme.todayRingFill)
-                                        .overlay(Circle().strokeBorder(theme.todayRingStroke, lineWidth: 1.25))
-                                        .frame(width: cellHeight, height: cellHeight)
+                                        .fill(theme.accentBar.opacity(theme.scheme == .dark ? 0.24 : 0.14))
+                                        .overlay(
+                                            Circle()
+                                                .strokeBorder(theme.accentBar.opacity(theme.scheme == .dark ? 0.78 : 0.68), lineWidth: 1.25)
+                                        )
+                                        .frame(width: ringSize, height: ringSize)
+                                        .offset(y: showSecondary ? 1 : 0)
+                                        .widgetAccentable()
                                 }
-                                VStack(spacing: -1) {
+                                VStack(spacing: showSecondary ? -3 : -1) {
                                     Text(pText)
                                         .font(isToday ? WidgetFont.bold(primarySize) : WidgetFont.regular(primarySize))
                                         .monospacedDigit()

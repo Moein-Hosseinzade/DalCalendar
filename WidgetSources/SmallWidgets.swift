@@ -15,17 +15,35 @@ struct TodayGlassTileView: View {
             let tasksCount = entry.snapshot.tasks(on: today).filter { !$0.done }.count
             let hasOccasion = WidgetDateHelper.firstOccasionText(today, snapshot: entry.snapshot) != nil
                 || WidgetDateHelper.isDayHoliday(today, snapshot: entry.snapshot)
+            let weather = entry.snapshot.style.showWeather ? entry.snapshot.weather : nil
 
             VStack(spacing: 0) {
-                HStack {
-                    Text(WidgetDateHelper.weekdayName(today, fa: fa))
-                        .font(WidgetFont.bold(10.5))
-                        .foregroundStyle(theme.accent)
-                        .widgetAccentable()
-                        .lineLimit(1)
-                        .truncationMode(.tail)
+                HStack(spacing: 4) {
+                    HStack(spacing: 5) {
+                        Text(WidgetDateHelper.weekdayName(today, fa: fa))
+                            .font(WidgetFont.bold(10.5))
+                            .foregroundStyle(theme.accent)
+                            .widgetAccentable()
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        if hasOccasion && weather != nil {
+                            Circle()
+                                .fill(theme.holiday)
+                                .frame(width: 6, height: 6)
+                        }
+                    }
                     Spacer(minLength: 4)
-                    if hasOccasion {
+                    if let weather {
+                        HStack(spacing: 3.5) {
+                            Image(systemName: weather.symbolName)
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(theme.isMonochrome ? Color.primary : Color.orange)
+                            Text(weather.shortTemperature(persian: fa))
+                                .font(WidgetFont.bold(10))
+                                .monospacedDigit()
+                        }
+                        .fixedSize(horizontal: true, vertical: false)
+                    } else if hasOccasion {
                         Circle()
                             .fill(theme.holiday)
                             .frame(width: 6.5, height: 6.5)
@@ -278,6 +296,7 @@ struct TearOffCalendarPosterView: View {
             let fa = entry.fa
             let primary = entry.primary
             let occasion = WidgetDateHelper.firstOccasionText(today, snapshot: entry.snapshot)
+            let weather = entry.snapshot.style.showWeather ? entry.snapshot.weather : nil
             let hasEv = entry.snapshot.style.showDots && entry.snapshot.hasEvent(on: today)
             let hasTk = entry.snapshot.style.showDots && entry.snapshot.hasUncheckedTask(on: today)
 
@@ -300,24 +319,51 @@ struct TearOffCalendarPosterView: View {
                 .padding(.bottom, 8)
                 .background(theme.isMonochrome ? AnyShapeStyle(.primary.opacity(0.22)) : AnyShapeStyle(theme.accentBar))
 
-                Spacer(minLength: 2)
+                VStack(spacing: 0) {
+                    Spacer(minLength: 4)
 
-                Text(WidgetDateHelper.dayString(today, kind: primary, fa: fa))
-                    .font(WidgetFont.bold(48))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-
-                if let occasion {
-                    Text(occasion)
-                        .font(WidgetFont.regular(9.5))
-                        .foregroundStyle(.secondary)
+                    Text(WidgetDateHelper.dayString(today, kind: primary, fa: fa))
+                        .font(WidgetFont.bold(weather == nil ? 48 : 44))
+                        .monospacedDigit()
                         .lineLimit(1)
-                        .truncationMode(.tail)
-                        .padding(.horizontal, 14)
-                }
+                        .minimumScaleFactor(0.75)
+                        .padding(.top, weather == nil ? -13 : -12)
+                        .padding(.bottom, weather == nil ? -20.5 : -19)
 
-                Spacer(minLength: 2)
+                    if let occasion {
+                        Text(occasion)
+                            .font(WidgetFont.regular(9))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .padding(.horizontal, 14)
+                            .padding(.top, 3)
+                    }
+
+                    Spacer(minLength: 4)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                if let weather {
+                    Divider().overlay(theme.divider.opacity(0.75))
+                    HStack(spacing: 4) {
+                        Image(systemName: weather.symbolName)
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(theme.isMonochrome ? Color.primary : Color.orange)
+                        Text(weather.shortTemperature(persian: fa))
+                            .font(WidgetFont.bold(10))
+                            .monospacedDigit()
+                        Text(weather.cityName(persian: fa))
+                            .font(WidgetFont.regular(9.5))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 4.5)
+                    .background(theme.cardFill.opacity(0.55))
+                }
 
                 Divider().overlay(theme.divider)
 
@@ -419,13 +465,9 @@ struct WeatherDualTimeTileView: View {
         WidgetContainerShell(entry: entry, deepLink: .today, padding: 11) { theme in
             let today = entry.today
             let fa = entry.fa
-            let tehran = TimeZone(identifier: "Asia/Tehran") ?? .current
-            let secondaryZone: TimeZone = entry.snapshot.timeZone.identifier == "Asia/Tehran"
-                ? (TimeZone.autoupdatingCurrent.identifier == "Asia/Tehran" ? (TimeZone(identifier: "America/New_York") ?? .gmt) : .autoupdatingCurrent)
-                : entry.snapshot.timeZone
-            let secondaryCity = secondaryZone.identifier == "America/New_York"
-                ? (fa ? "تورنتو" : "Toronto")
-                : (fa ? "محلی" : (secondaryZone.identifier.split(separator: "/").last.map { $0.replacingOccurrences(of: "_", with: " ") } ?? "Local"))
+            let localZone = entry.snapshot.timeZone
+            let chosenCity = entry.dualTimeCity
+            let chosenZone = chosenCity.timeZone
 
             VStack(spacing: 6) {
                 HStack(alignment: .top, spacing: 4) {
@@ -452,13 +494,13 @@ struct WeatherDualTimeTileView: View {
                 WidgetCard(theme: theme, cornerRadius: 10, paddingH: 8, paddingV: 6) {
                     VStack(spacing: 5) {
                         HStack {
-                            Text(fa ? "تهران" : "Tehran")
+                            Text(fa ? "محلی" : "Local")
                                 .font(WidgetFont.regular(10))
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                                 .truncationMode(.tail)
                             Spacer(minLength: 4)
-                            Text(WidgetDateHelper.clockString(entry.date, zone: tehran, fa: fa))
+                            Text(WidgetDateHelper.clockString(entry.date, zone: localZone, fa: fa))
                                 .font(WidgetFont.bold(11))
                                 .monospacedDigit()
                                 .fixedSize()
@@ -466,13 +508,13 @@ struct WeatherDualTimeTileView: View {
                         }
                         Divider().overlay(theme.divider)
                         HStack {
-                            Text(secondaryCity)
+                            Text(chosenCity.name(fa: fa))
                                 .font(WidgetFont.regular(10))
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                                 .truncationMode(.tail)
                             Spacer(minLength: 4)
-                            Text(WidgetDateHelper.clockString(entry.date, zone: secondaryZone, fa: fa))
+                            Text(WidgetDateHelper.clockString(entry.date, zone: chosenZone, fa: fa))
                                 .font(WidgetFont.bold(11))
                                 .monospacedDigit()
                                 .fixedSize()
