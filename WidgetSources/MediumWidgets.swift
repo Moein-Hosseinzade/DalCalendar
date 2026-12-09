@@ -180,11 +180,16 @@ struct CompactMonthMiniGridView: View {
                         .environment(\.layoutDirection, .leftToRight)
                     }
 
-                    Text(subtitle(shownMonth, primary: primary))
+                    Text(WidgetDateHelper.fullHeaderDate(
+                        today,
+                        kind: primary == .persian ? .gregorian : .persian,
+                        fa: primary != .persian
+                    ))
                         .font(WidgetFont.regular(9.5))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .truncationMode(.tail)
+                        .environment(\.layoutDirection, primary == .persian ? .leftToRight : .rightToLeft)
                         .padding(.top, 2)
 
                     Spacer(minLength: 4)
@@ -378,43 +383,43 @@ struct HolidaysHorizonView: View {
     let entry: DalWidgetEntry
 
     var body: some View {
-        WidgetContainerShell(entry: entry, deepLink: .today, padding: 11) { theme in
+        WidgetContainerShell(entry: entry, deepLink: .today, padding: 12) { theme in
             let today = entry.today
             let fa = entry.fa
             let year = today.parts(.persian).year ?? 1405
             let upcoming = WidgetDateHelper.upcomingHolidays(from: today, snapshot: entry.snapshot, limit: 3)
 
-            VStack(spacing: 6) {
+            VStack(spacing: 5) {
                 HStack {
                     Text(fa ? "مناسبت‌ها و تعطیلات پیش‌رو" : "Upcoming Holidays & Observances")
-                        .font(WidgetFont.bold(11.5))
+                        .font(WidgetFont.bold(10.5))
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                     Text(fa ? "تقویم رسمی \(digits(year))" : "Official \(year)")
-                        .font(WidgetFont.regular(9.5))
+                        .font(WidgetFont.regular(9))
                         .foregroundStyle(.secondary)
                         .fixedSize()
                 }
 
-                VStack(spacing: 5) {
+                VStack(spacing: 4) {
                     ForEach(upcoming) { item in
-                        WidgetCard(theme: theme, cornerRadius: 9, paddingH: 8, paddingV: 5) {
+                        WidgetCard(theme: theme, cornerRadius: 9, paddingH: 8, paddingV: 3.5) {
                             HStack(spacing: 8) {
                                 RoundedRectangle(cornerRadius: 1.5, style: .continuous)
                                     .fill(item.isHoliday ? theme.holiday : theme.accentBar)
-                                    .frame(width: 3, height: 22)
+                                    .frame(width: 3, height: 20)
                                     .fixedSize()
 
-                                VStack(alignment: .leading, spacing: 1) {
+                                VStack(alignment: .leading, spacing: -1) {
                                     Text(item.title)
-                                        .font(WidgetFont.bold(10.5))
+                                        .font(WidgetFont.bold(10))
                                         .foregroundStyle(item.isHoliday ? theme.holiday : .primary)
                                         .lineLimit(1)
                                         .truncationMode(.tail)
                                         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                                     Text("\(WidgetDateHelper.dayMonthShort(item.day, kind: entry.primary)) · \(item.badge)")
-                                        .font(WidgetFont.regular(9))
+                                        .font(WidgetFont.regular(8.5))
                                         .foregroundStyle(.secondary)
                                         .lineLimit(1)
                                         .truncationMode(.tail)
@@ -422,10 +427,10 @@ struct HolidaysHorizonView: View {
                                 .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
 
                                 Text(fa ? "\(digits(item.daysAway)) روز" : "\(item.daysAway)d")
-                                    .font(WidgetFont.bold(9))
+                                    .font(WidgetFont.bold(8.5))
                                     .monospacedDigit()
                                     .padding(.horizontal, 7)
-                                    .padding(.vertical, 3)
+                                    .padding(.vertical, 2)
                                     .background(Capsule().fill(theme.pillFill))
                                     .fixedSize()
                             }
@@ -469,8 +474,8 @@ struct WeekStripAgendaView: View {
                     ForEach(Array(weekDays.enumerated()), id: \.offset) { idx, day in
                         let isToday = day == today
                         let isHol = WidgetDateHelper.isDayHoliday(day, snapshot: entry.snapshot)
-                        let hasEv = entry.snapshot.hasEvent(on: day)
-                        let hasTk = entry.snapshot.hasUncheckedTask(on: day)
+                        let hasEv = entry.snapshot.style.showDots && entry.snapshot.hasEvent(on: day)
+                        let hasTk = entry.snapshot.style.showDots && entry.snapshot.hasUncheckedTask(on: day)
                         let pDay = day.parts(primary).day ?? 1
                         let sDay = day.parts(secondary).day ?? 1
 

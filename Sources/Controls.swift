@@ -761,11 +761,12 @@ struct ItemEditor: View {
 }
 
 enum PreferenceTab: CaseIterable {
-    case general, calendars, weather, data, updates, about
+    case general, calendars, widgets, weather, data, updates, about
     var icon: String {
         switch self {
         case .general: "slider.horizontal.3"
         case .calendars: "calendar"
+        case .widgets: "square.grid.2x2"
         case .weather: "cloud.sun"
         case .data: "externaldrive"
         case .updates: "arrow.triangle.2.circlepath"
@@ -776,6 +777,7 @@ enum PreferenceTab: CaseIterable {
         switch self {
         case .general: o.t("عمومی","General")
         case .calendars: o.t("تقویم‌ها","Calendars")
+        case .widgets: o.t("ویجت‌ها","Widgets")
         case .weather: o.t("آب‌وهوا","Weather")
         case .data: o.t("داده‌ها","Data")
         case .updates: o.t("به‌روزرسانی","Updates")
@@ -1272,13 +1274,13 @@ struct Preferences: View {
     }
     var body: some View {
         FittedWindow(width:580,bodyLimit:429,scrollIdentity:tab,onSize:onSize) {
-            HStack(spacing:8) {
+            HStack(spacing:6) {
                 ForEach(PreferenceTab.allCases,id:\.self) { value in
                     Button { tab = value } label:{
                         VStack(spacing:4) {
                             Image(systemName:value.icon).font(.system(size:18,weight:.medium))
-                            Text(value.title(opt)).font(vaz(12))
-                        }.frame(width:78,height:52)
+                            Text(value.title(opt)).font(vaz(11.5)).lineLimit(1)
+                        }.frame(width:72,height:52)
                          .foregroundStyle(tab == value ? Color.accentColor : Color.secondary)
                          .background(tab == value ? Color.accentColor.opacity(0.085) : .clear,in:RoundedRectangle(cornerRadius:10))
                          .overlay {
@@ -1423,6 +1425,8 @@ struct Preferences: View {
                 Toggle(opt.t("منطقهٔ مک","Follow Mac region"),isOn:$opt.followRegion)
                 Toggle(opt.t("ایالات متحده","United States"),isOn:$opt.us); Toggle(opt.t("کانادا","Canada"),isOn:$opt.ca)
             }
+        case .widgets:
+            WidgetPreferences(opt:opt,agenda:agenda)
         case .weather:
             WeatherPreferences(opt:opt)
         case .data:

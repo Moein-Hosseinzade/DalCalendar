@@ -98,26 +98,26 @@ struct WidgetRenderChecks {
             let entry = DalWidgetEntry(date: now, snapshot: snap, uiState: WidgetUIState(dayISO: today.iso, monthOffset: 0, agendaPage: 0))
 
             let specs: [(String, CGSize, AnyView)] = [
-                ("01", CGSize(width: 170, height: 170), AnyView(TodayGlassTileView(entry: entry))),
-                ("02", CGSize(width: 170, height: 170), AnyView(NowruzCountdownRingView(entry: entry))),
-                ("03", CGSize(width: 170, height: 170), AnyView(DualDateFlipWeatherView(entry: entry))),
-                ("04", CGSize(width: 364, height: 170), AnyView(TodayAgendaSplitView(entry: entry))),
-                ("05", CGSize(width: 364, height: 170), AnyView(CompactMonthMiniGridView(entry: entry))),
-                ("06", CGSize(width: 364, height: 170), AnyView(UpNextNowruzStripView(entry: entry))),
-                ("07", CGSize(width: 364, height: 170), AnyView(HolidaysHorizonView(entry: entry))),
-                ("08", CGSize(width: 364, height: 382), AnyView(FullDualCalendarMonthlyView(entry: entry))),
-                ("09", CGSize(width: 364, height: 382), AnyView(AgendaCommandCenterView(entry: entry))),
-                ("10", CGSize(width: 756, height: 382), AnyView(PanoramicDesktopBoardView(entry: entry))),
-                ("11", CGSize(width: 170, height: 170), AnyView(TearOffCalendarPosterView(entry: entry))),
-                ("12", CGSize(width: 170, height: 170), AnyView(FocusedTaskChecklistView(entry: entry))),
-                ("13", CGSize(width: 170, height: 170), AnyView(WeatherDualTimeTileView(entry: entry))),
-                ("14", CGSize(width: 364, height: 170), AnyView(WeekStripAgendaView(entry: entry))),
-                ("15", CGSize(width: 364, height: 170), AnyView(WorldClocksDualBarView(entry: entry))),
-                ("16", CGSize(width: 364, height: 170), AnyView(PersianSeasonsMilestonesView(entry: entry))),
-                ("17", CGSize(width: 364, height: 170), AnyView(QuickActionsOverdueRadarView(entry: entry))),
-                ("18", CGSize(width: 364, height: 382), AnyView(DualMonthPlannerView(entry: entry))),
-                ("19", CGSize(width: 364, height: 382), AnyView(DailyTimeBlockingView(entry: entry))),
-                ("20", CGSize(width: 756, height: 382), AnyView(YearGlancePaginatedBoardView(entry: entry)))
+                ("01", CGSize(width: 164, height: 164), AnyView(TodayGlassTileView(entry: entry))),
+                ("02", CGSize(width: 164, height: 164), AnyView(NowruzCountdownRingView(entry: entry))),
+                ("03", CGSize(width: 164, height: 164), AnyView(DualDateFlipWeatherView(entry: entry))),
+                ("04", CGSize(width: 344, height: 164), AnyView(TodayAgendaSplitView(entry: entry))),
+                ("05", CGSize(width: 344, height: 164), AnyView(CompactMonthMiniGridView(entry: entry))),
+                ("06", CGSize(width: 344, height: 164), AnyView(UpNextNowruzStripView(entry: entry))),
+                ("07", CGSize(width: 344, height: 164), AnyView(HolidaysHorizonView(entry: entry))),
+                ("08", CGSize(width: 344, height: 344), AnyView(FullDualCalendarMonthlyView(entry: entry))),
+                ("09", CGSize(width: 344, height: 344), AnyView(AgendaCommandCenterView(entry: entry))),
+                ("10", CGSize(width: 704, height: 344), AnyView(PanoramicDesktopBoardView(entry: entry))),
+                ("11", CGSize(width: 164, height: 164), AnyView(TearOffCalendarPosterView(entry: entry))),
+                ("12", CGSize(width: 164, height: 164), AnyView(FocusedTaskChecklistView(entry: entry))),
+                ("13", CGSize(width: 164, height: 164), AnyView(WeatherDualTimeTileView(entry: entry))),
+                ("14", CGSize(width: 344, height: 164), AnyView(WeekStripAgendaView(entry: entry))),
+                ("15", CGSize(width: 344, height: 164), AnyView(WorldClocksDualBarView(entry: entry))),
+                ("16", CGSize(width: 344, height: 164), AnyView(PersianSeasonsMilestonesView(entry: entry))),
+                ("17", CGSize(width: 344, height: 164), AnyView(QuickActionsOverdueRadarView(entry: entry))),
+                ("18", CGSize(width: 344, height: 344), AnyView(DualMonthPlannerView(entry: entry))),
+                ("19", CGSize(width: 344, height: 344), AnyView(DailyTimeBlockingView(entry: entry))),
+                ("20", CGSize(width: 704, height: 344), AnyView(YearGlancePaginatedBoardView(entry: entry)))
             ]
 
             for (name, size, view) in specs {

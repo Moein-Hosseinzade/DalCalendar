@@ -7,7 +7,7 @@ struct TodayGlassTileView: View {
     let entry: DalWidgetEntry
 
     var body: some View {
-        WidgetContainerShell(entry: entry, deepLink: .today, padding: 12) { theme in
+        WidgetContainerShell(entry: entry, deepLink: .today, padding: 15) { theme in
             let today = entry.today
             let fa = entry.fa
             let primary = entry.primary
@@ -19,7 +19,7 @@ struct TodayGlassTileView: View {
             VStack(spacing: 0) {
                 HStack {
                     Text(WidgetDateHelper.weekdayName(today, fa: fa))
-                        .font(WidgetFont.bold(11))
+                        .font(WidgetFont.bold(10.5))
                         .foregroundStyle(theme.accent)
                         .widgetAccentable()
                         .lineLimit(1)
@@ -28,7 +28,7 @@ struct TodayGlassTileView: View {
                     if hasOccasion {
                         Circle()
                             .fill(theme.holiday)
-                            .frame(width: 7, height: 7)
+                            .frame(width: 6.5, height: 6.5)
                     }
                 }
 
@@ -36,29 +36,58 @@ struct TodayGlassTileView: View {
 
                 ZStack {
                     Circle()
-                        .fill(theme.todayRingFill)
-                        .overlay(Circle().strokeBorder(theme.todayRingStroke, lineWidth: 1.5))
+                        .fill(theme.accentBar.opacity(theme.scheme == .dark ? 0.16 : 0.12))
                         .frame(width: 58, height: 58)
+                        .blur(radius: 7)
+                    Circle()
+                        .fill(
+                            LinearGradient(
+                                colors: theme.scheme == .dark
+                                    ? [theme.accentBar.opacity(0.32), theme.accentBar.opacity(0.10)]
+                                    : [theme.accentBar.opacity(0.20), theme.accentBar.opacity(0.06)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .overlay(
+                            Circle()
+                                .strokeBorder(
+                                    LinearGradient(
+                                        colors: [
+                                            Color.white.opacity(theme.scheme == .dark ? 0.42 : 0.75),
+                                            theme.accentBar.opacity(0.55),
+                                            Color.white.opacity(theme.scheme == .dark ? 0.08 : 0.20)
+                                        ],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    ),
+                                    lineWidth: 1.25
+                                )
+                        )
+                        .frame(width: 50, height: 50)
+                        .widgetAccentable()
                     Text(WidgetDateHelper.dayString(today, kind: primary, fa: fa))
-                        .font(WidgetFont.bold(30))
+                        .font(WidgetFont.bold(27))
                         .monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
                 }
 
                 Text(WidgetDateHelper.monthYearTitle(today, kind: primary))
-                    .font(WidgetFont.bold(12))
+                    .font(WidgetFont.bold(11))
                     .lineLimit(1)
                     .truncationMode(.tail)
-                    .padding(.top, 5)
+                    .padding(.top, 3)
 
-                Text(WidgetDateHelper.secondaryDate(today, primary: primary))
-                    .font(WidgetFont.regular(9.5))
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .environment(\.layoutDirection, primary == .persian ? .leftToRight : .rightToLeft)
+                if entry.snapshot.secondary && entry.snapshot.style.showSecondaryDates {
+                    Text(WidgetDateHelper.secondaryDate(today, primary: primary))
+                        .font(WidgetFont.regular(9))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .environment(\.layoutDirection, primary == .persian ? .leftToRight : .rightToLeft)
+                }
 
                 Spacer(minLength: 3)
 
@@ -68,7 +97,7 @@ struct TodayGlassTileView: View {
                     HStack(spacing: 4) {
                         Circle().fill(theme.eventDot).frame(width: 5, height: 5)
                         Text(fa ? "\(digits(eventsCount)) رویداد" : "\(eventsCount) ev")
-                            .font(WidgetFont.regular(9.5))
+                            .font(WidgetFont.regular(9))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
@@ -76,7 +105,7 @@ struct TodayGlassTileView: View {
                     HStack(spacing: 4) {
                         Circle().fill(theme.taskDot).frame(width: 5, height: 5)
                         Text(fa ? "\(digits(tasksCount)) کار" : "\(tasksCount) task")
-                            .font(WidgetFont.regular(9.5))
+                            .font(WidgetFont.regular(9))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
@@ -164,7 +193,7 @@ struct DualDateFlipWeatherView: View {
     let entry: DalWidgetEntry
 
     var body: some View {
-        WidgetContainerShell(entry: entry, deepLink: .convert(entry.today), padding: 10) { theme in
+        WidgetContainerShell(entry: entry, deepLink: .convert(entry.today), padding: 12) { theme in
             let today = entry.today
             let fa = entry.fa
 
@@ -187,43 +216,49 @@ struct DualDateFlipWeatherView: View {
                         .environment(\.layoutDirection, .leftToRight)
                 }
 
-                WidgetCard(theme: theme, cornerRadius: 10, paddingH: 8, paddingV: 6) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(fa ? "خورشیدی" : "PERSIAN (SH)")
-                            .font(WidgetFont.bold(8.5))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
+                WidgetCard(theme: theme, cornerRadius: 10, paddingH: 9, paddingV: 6) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 4) {
+                            Text(fa ? "خورشیدی" : "PERSIAN")
+                                .font(WidgetFont.bold(8.5))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                            Spacer(minLength: 2)
+                            Text(WidgetDateHelper.weekdayName(today, fa: true))
+                                .font(WidgetFont.regular(9))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
                         Text(WidgetDateHelper.dayMonthYearTitle(today, kind: .persian))
                             .font(WidgetFont.bold(13.5))
                             .monospacedDigit()
                             .lineLimit(1)
                             .truncationMode(.tail)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        Text(WidgetDateHelper.weekdayName(today, fa: true))
-                            .font(WidgetFont.regular(9.5))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
                     }
                 }
                 .frame(maxHeight: .infinity)
 
-                WidgetCard(theme: theme, cornerRadius: 10, paddingH: 8, paddingV: 6) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(fa ? "میلادی" : "GREGORIAN")
-                            .font(WidgetFont.bold(8.5))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
+                WidgetCard(theme: theme, cornerRadius: 10, paddingH: 9, paddingV: 6) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 4) {
+                            Text(fa ? "میلادی" : "GREGORIAN")
+                                .font(WidgetFont.bold(8.5))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                            Spacer(minLength: 2)
+                            Text(WidgetDateHelper.weekdayName(today, fa: false))
+                                .font(WidgetFont.regular(9))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .environment(\.layoutDirection, .leftToRight)
+                        }
                         Text(WidgetDateHelper.dayMonthYearTitle(today, kind: .gregorian))
                             .font(WidgetFont.bold(13))
                             .monospacedDigit()
                             .lineLimit(1)
                             .truncationMode(.tail)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .environment(\.layoutDirection, .leftToRight)
-                        Text(WidgetDateHelper.weekdayName(today, fa: false))
-                            .font(WidgetFont.regular(9.5))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
                             .environment(\.layoutDirection, .leftToRight)
                     }
                 }
@@ -243,8 +278,8 @@ struct TearOffCalendarPosterView: View {
             let fa = entry.fa
             let primary = entry.primary
             let occasion = WidgetDateHelper.firstOccasionText(today, snapshot: entry.snapshot)
-            let hasEv = entry.snapshot.hasEvent(on: today)
-            let hasTk = entry.snapshot.hasUncheckedTask(on: today)
+            let hasEv = entry.snapshot.style.showDots && entry.snapshot.hasEvent(on: today)
+            let hasTk = entry.snapshot.style.showDots && entry.snapshot.hasUncheckedTask(on: today)
 
             VStack(spacing: 0) {
                 HStack {
@@ -260,8 +295,9 @@ struct TearOffCalendarPosterView: View {
                         .fixedSize()
                 }
                 .foregroundStyle(.white)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
+                .padding(.horizontal, 16)
+                .padding(.top, 12)
+                .padding(.bottom, 8)
                 .background(theme.isMonochrome ? AnyShapeStyle(.primary.opacity(0.22)) : AnyShapeStyle(theme.accentBar))
 
                 Spacer(minLength: 2)
@@ -278,7 +314,7 @@ struct TearOffCalendarPosterView: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .truncationMode(.tail)
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, 14)
                 }
 
                 Spacer(minLength: 2)
@@ -299,8 +335,9 @@ struct TearOffCalendarPosterView: View {
                         if hasTk { Circle().fill(theme.taskDot).frame(width: 5, height: 5) }
                     }
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 7)
+                .padding(.horizontal, 16)
+                .padding(.top, 7)
+                .padding(.bottom, 11)
             }
         }
     }

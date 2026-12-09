@@ -76,7 +76,7 @@ struct PanoramicDesktopBoardView: View {
                         .environment(\.layoutDirection, .leftToRight)
                     }
 
-                    WidgetCard(theme: theme, cornerRadius: 14, paddingH: 9, paddingV: 9) {
+                    WidgetCard(theme: theme, cornerRadius: 14, paddingH: 9, paddingV: 7) {
                         WidgetMonthGridView(
                             monthAnchor: shownMonth,
                             today: today,
@@ -88,7 +88,7 @@ struct PanoramicDesktopBoardView: View {
                         )
                         .frame(maxHeight: .infinity)
                     }
-                    .padding(.vertical, 10)
+                    .padding(.vertical, 8)
                     .frame(maxHeight: .infinity)
 
                     WidgetCountdownBar(day: today, primary: primary, fa: fa, theme: theme)
@@ -240,6 +240,7 @@ struct PanoramicDesktopBoardView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            .padding(.bottom, 5)
         }
     }
 }

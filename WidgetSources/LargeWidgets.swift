@@ -2,8 +2,9 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-// MARK: - #8 Full Dual-Calendar Monthly Glass (.systemLarge)
-// User refinements: NO yellow circle, NO IR text, NO bottom events/tasks/observances; month grid fills bottom.
+// MARK: - #8 Full Dual-Calendar Monthly Glass (.systemLarge — 344x344 pt)
+// User refinements: NO yellow circle, NO IR text, NO bottom events/tasks/observances;
+// +3pt top margin (15pt total) and generous bottom margin on the month grid card.
 struct FullDualCalendarMonthlyView: View {
     let entry: DalWidgetEntry
 
@@ -13,7 +14,7 @@ struct FullDualCalendarMonthlyView: View {
             let fa = entry.fa
             let primary = entry.primary
 
-            VStack(spacing: 8) {
+            VStack(spacing: 7) {
                 ZStack {
                     HStack {
                         WidgetWeatherPill(weather: entry.snapshot.weather, fa: fa, theme: theme, compact: true)
@@ -31,8 +32,8 @@ struct FullDualCalendarMonthlyView: View {
 
                 WidgetCountdownBar(day: today, primary: primary, fa: fa, theme: theme)
 
-                WidgetCard(theme: theme, cornerRadius: 15, paddingH: 10, paddingV: 9) {
-                    VStack(spacing: 8) {
+                WidgetCard(theme: theme, cornerRadius: 15, paddingH: 10, paddingV: 8) {
+                    VStack(spacing: 5) {
                         HStack(spacing: 6) {
                             Text(WidgetDateHelper.monthYearTitle(today, kind: primary))
                                 .font(WidgetFont.bold(14))
@@ -57,22 +58,25 @@ struct FullDualCalendarMonthlyView: View {
                             expanded: true,
                             showTodayCircle: false
                         )
+                        .padding(.bottom, 4)
                         .frame(maxHeight: .infinity)
                     }
                 }
+                .padding(.bottom, 5)
                 .frame(maxHeight: .infinity)
             }
+            .padding(.top, 3)
         }
     }
 }
 
-// MARK: - #9 Agenda Command Center (.systemLarge)
-// Uses dynamic row budgeting + strict single-line truncation so busy days (7+ items) never overflow or clip.
+// MARK: - #9 Agenda Command Center (.systemLarge — 344x344 pt on macOS)
+// Fixed vertical budget with 14pt outer margins, counts next to Today, and interactive ‹ 1/N › paging.
 struct AgendaCommandCenterView: View {
     let entry: DalWidgetEntry
 
     var body: some View {
-        WidgetContainerShell(entry: entry, deepLink: .today, padding: 12) { theme in
+        WidgetContainerShell(entry: entry, deepLink: .today, padding: 14) { theme in
             let today = entry.today
             let tomorrow = today.adding(1)
             let fa = entry.fa
@@ -83,18 +87,21 @@ struct AgendaCommandCenterView: View {
 
             let eventsCount = todayItems.filter { $0.kind == .event }.count
             let tasksCount = todayItems.filter { $0.kind == .task }.count
-            let isBusyDay = todayItems.count >= 5
-            let maxTodayRows = isBusyDay ? (overdueItems.isEmpty ? 6 : 5) : 4
-            let visibleToday = Array(todayItems.prefix(maxTodayRows))
-            let hiddenTodayCount = max(0, todayItems.count - visibleToday.count)
+            let showOverdueCard = !overdueItems.isEmpty
+            let pageSize = showOverdueCard ? 4 : 5
+            let totalPages = max(1, (todayItems.count + pageSize - 1) / pageSize)
+            let safePage = min(max(0, entry.uiState.agendaPage), totalPages - 1)
+            let startIdx = safePage * pageSize
+            let endIdx = min(todayItems.count, startIdx + pageSize)
+            let visibleToday = startIdx < endIdx ? Array(todayItems[startIdx..<endIdx]) : []
             let remainingText = WidgetDateHelper.yearProgress(for: today, primary: primary, fa: fa).remainingText
 
-            VStack(spacing: 8) {
+            VStack(spacing: 6) {
                 // Header with isolated BiDi secondary date
                 HStack(spacing: 8) {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 1) {
                         Text(WidgetDateHelper.fullHeaderDate(today, kind: primary, fa: fa))
-                            .font(WidgetFont.bold(14))
+                            .font(WidgetFont.bold(13.5))
                             .lineLimit(1)
                             .truncationMode(.tail)
                         HStack(spacing: 4) {
@@ -116,39 +123,60 @@ struct AgendaCommandCenterView: View {
 
                 Divider().overlay(theme.divider)
 
-                // Today Section
-                VStack(alignment: .leading, spacing: 5) {
+                // Today Section Header: Today + counts on leading side, ‹ 1/N › paging on trailing side
+                VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
                         Text(fa ? "امروز" : "Today")
                             .font(WidgetFont.bold(10.5))
-                        if isBusyDay && !overdueItems.isEmpty {
-                            Text(fa ? "\(digits(overdueItems.count)) معوقه" : "\(overdueItems.count) overdue")
-                                .font(WidgetFont.bold(8.5))
-                                .foregroundStyle(theme.overdueTint)
-                                .padding(.horizontal, 5)
-                                .padding(.vertical, 1.5)
-                                .background(Capsule().fill(theme.overdueTint.opacity(0.16)))
-                                .fixedSize()
-                        }
-                        Spacer(minLength: 4)
+                            .fixedSize()
+
                         Text(fa
                              ? "\(digits(eventsCount)) رویداد · \(digits(tasksCount)) کار"
                              : "\(eventsCount) ev · \(tasksCount) tasks")
                             .font(WidgetFont.regular(9.5))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
+                            .truncationMode(.tail)
+                            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+
+                        if totalPages > 1 {
+                            HStack(spacing: 4) {
+                                Button(intent: StepWidgetAgendaPageIntent(delta: -1, pageCount: totalPages)) {
+                                    Image(systemName: "chevron.left")
+                                        .font(.system(size: 8, weight: .bold))
+                                        .frame(width: 17, height: 17)
+                                        .background(Circle().fill(theme.pillFill))
+                                }
+                                .buttonStyle(.plain)
+
+                                Text("\(WidgetDateHelper.num(safePage + 1, fa: fa))/\(WidgetDateHelper.num(totalPages, fa: fa))")
+                                    .font(WidgetFont.bold(9))
+                                    .monospacedDigit()
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize()
+
+                                Button(intent: StepWidgetAgendaPageIntent(delta: 1, pageCount: totalPages)) {
+                                    Image(systemName: "chevron.right")
+                                        .font(.system(size: 8, weight: .bold))
+                                        .frame(width: 17, height: 17)
+                                        .background(Circle().fill(theme.pillFill))
+                                }
+                                .buttonStyle(.plain)
+                            }
                             .fixedSize()
+                            .environment(\.layoutDirection, .leftToRight)
+                        }
                     }
 
-                    WidgetCard(theme: theme, cornerRadius: 12, paddingH: 9, paddingV: 7) {
+                    WidgetCard(theme: theme, cornerRadius: 12, paddingH: 9, paddingV: 6) {
                         if visibleToday.isEmpty {
                             Text(fa ? "امروز برنامه یا کاری ثبت نشده" : "No events or tasks today")
                                 .font(WidgetFont.regular(10.5))
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                         } else {
-                            VStack(spacing: 6) {
+                            VStack(spacing: 4.5) {
                                 ForEach(visibleToday) { item in
                                     WidgetAgendaRow(
                                         item: item,
@@ -159,33 +187,25 @@ struct AgendaCommandCenterView: View {
                                         interactive: true
                                     )
                                 }
-                                if hiddenTodayCount > 0 {
-                                    Link(destination: WidgetDeepLink.today.url) {
-                                        Text(fa
-                                             ? "+\(digits(hiddenTodayCount)) مورد دیگر در تقویم…"
-                                             : "+\(hiddenTodayCount) more in DalCalendar…")
-                                            .font(WidgetFont.bold(9.5))
-                                            .foregroundStyle(theme.accent)
-                                            .lineLimit(1)
-                                            .frame(maxWidth: .infinity, alignment: .leading)
-                                    }
-                                    .buttonStyle(.plain)
-                                }
+                                Spacer(minLength: 0)
                             }
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         }
                     }
+                    .frame(maxHeight: .infinity)
                 }
+                .frame(maxHeight: .infinity)
 
-                // Overdue Card (shown expanded when Today isn't crowded)
-                if !isBusyDay, let firstOverdue = overdueItems.first {
+                // Overdue Card (compact single row when overdue exists)
+                if let firstOverdue = overdueItems.first {
                     let daysAgo = max(1, Int(round(today.noon.timeIntervalSince(firstOverdue.day.noon) / 86400)))
-                    WidgetCard(theme: theme, cornerRadius: 11, paddingH: 9, paddingV: 6) {
+                    WidgetCard(theme: theme, cornerRadius: 10, paddingH: 9, paddingV: 5) {
                         WidgetAgendaRow(
                             item: firstOverdue,
                             snapshot: entry.snapshot,
                             theme: theme,
-                            fontSize: 10.5,
-                            metaSize: 9,
+                            fontSize: 10,
+                            metaSize: 8.5,
                             customMeta: overdueItems.count > 1
                                 ? (fa ? "معوقه (+\(digits(overdueItems.count - 1)))" : "Overdue (+\(overdueItems.count - 1))")
                                 : (fa ? "\(digits(daysAgo)) روز پیش" : "\(daysAgo)d ago"),
@@ -195,28 +215,28 @@ struct AgendaCommandCenterView: View {
                 }
 
                 // Tomorrow Section
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 3) {
                     HStack {
                         Text(fa
                              ? "فردا · \(WidgetDateHelper.dayMonthShort(tomorrow, kind: primary))"
                              : "Tomorrow · \(WidgetDateHelper.dayMonthShort(tomorrow, kind: primary))")
-                            .font(WidgetFont.bold(10.5))
+                            .font(WidgetFont.bold(10))
                             .lineLimit(1)
                         Spacer(minLength: 4)
                         Text(WidgetDateHelper.weekdayName(tomorrow, fa: fa))
-                            .font(WidgetFont.regular(9.5))
+                            .font(WidgetFont.regular(9))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
 
-                    WidgetCard(theme: theme, cornerRadius: 11, paddingH: 9, paddingV: 6) {
+                    WidgetCard(theme: theme, cornerRadius: 10, paddingH: 9, paddingV: 5) {
                         if let nextTom = tomorrowItems.first {
                             WidgetAgendaRow(
                                 item: nextTom,
                                 snapshot: entry.snapshot,
                                 theme: theme,
-                                fontSize: 10.5,
-                                metaSize: 9,
+                                fontSize: 10,
+                                metaSize: 8.5,
                                 customMeta: tomorrowItems.count > 1
                                     ? (fa ? "+\(digits(tomorrowItems.count - 1)) دیگر" : "+\(tomorrowItems.count - 1) more")
                                     : nil,
@@ -224,15 +244,13 @@ struct AgendaCommandCenterView: View {
                             )
                         } else {
                             Text(fa ? "برای فردا برنامه‌ای ثبت نشده" : "Nothing scheduled tomorrow")
-                                .font(WidgetFont.regular(10))
+                                .font(WidgetFont.regular(9.5))
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
                 }
-
-                Spacer(minLength: 0)
 
                 Divider().overlay(theme.divider)
 
@@ -253,7 +271,7 @@ struct AgendaCommandCenterView: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 5)
+                .padding(.vertical, 4.5)
                 .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(theme.pillFill))
         }
         .buttonStyle(.plain)

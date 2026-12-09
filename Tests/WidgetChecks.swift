@@ -96,6 +96,42 @@ struct WidgetChecks {
             precondition(parsed == link, "Deep link round-trip failed for \(link.url)")
         }
 
-        print("WidgetChecks passed (\(loaded.items(on: today).count) today items, 20 widget snapshot & deep-link checks ok)")
+        // 5. WidgetStyleConfig persistence, snapshot filtering, backward-compatible decode, and LocalBackup round-trip
+        options.widgetStylePreset = .aurora
+        options.widgetAppearance = .dark
+        options.widgetCardContrast = .elevated
+        options.widgetHolidayTone = .amber
+        options.widgetUseCustomAccent = true
+        options.widgetAccentColor = .emerald
+        options.widgetShowDots = false
+        options.widgetShowSecondaryDates = false
+        options.widgetShowWeather = false
+        options.widgetShowCompletedTasks = false
+
+        let styledSnap = WidgetSnapshotSync.build(options: options, agenda: agenda, weatherSnapshot: nil)
+        precondition(styledSnap.style.preset == .aurora, "Style preset not propagated")
+        precondition(styledSnap.style.effectiveAccent(fallback: .cobalt) == .emerald, "Custom accent failed")
+        precondition(styledSnap.style.resolvedScheme(system: .light) == .dark, "Appearance override failed")
+        precondition(!styledSnap.secondary, "widgetShowSecondaryDates=false should hide secondary dates")
+        precondition(!styledSnap.weatherEnabled && styledSnap.weather == nil, "widgetShowWeather=false should suppress widget weather")
+        precondition(styledSnap.items(on: today).allSatisfy { !($0.kind == .task && $0.done) }, "Completed tasks should be filtered when widgetShowCompletedTasks=false")
+
+        let backup = LocalBackup(items: agenda.items, options: options)
+        let restoredOptions = Options(checkpoint: true)
+        backup.apply(to: restoredOptions)
+        precondition(restoredOptions.widgetStyle == options.widgetStyle, "LocalBackup should round-trip WidgetStyleConfig")
+
+        // Verify legacy JSON without 'style' key decodes cleanly to .default
+        let encoded = try! JSONEncoder().encode(styledSnap)
+        var rawDict = try! JSONSerialization.jsonObject(with: encoded) as! [String: Any]
+        rawDict.removeValue(forKey: "style")
+        let legacyData = try! JSONSerialization.data(withJSONObject: rawDict)
+        let legacyDecoded = try! JSONDecoder().decode(WidgetSnapshot.self, from: legacyData)
+        precondition(legacyDecoded.style == .default, "Legacy snapshot without style key should decode to .default")
+
+        options.resetWidgetStyle()
+        precondition(options.widgetStyle.preset == .system && options.widgetShowDots && options.widgetShowCompletedTasks, "resetWidgetStyle failed")
+
+        print("WidgetChecks passed (\(loaded.items(on: today).count) today items, style/backup/deep-link checks ok)")
     }
 }

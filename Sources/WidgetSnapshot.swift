@@ -91,6 +91,310 @@ struct WidgetWeatherData: Codable, Equatable, Sendable {
     }
 }
 
+enum WidgetStylePreset: String, CaseIterable, Codable, Equatable, Sendable {
+    case system
+    case midnight
+    case obsidian
+    case tinted
+    case warmPaper
+    case aurora
+
+    func title(persian: Bool) -> String {
+        switch self {
+        case .system: persian ? "شیشه‌ای سیستم" : "System Glass"
+        case .midnight: persian ? "سرمه‌ای شب" : "Midnight Ink"
+        case .obsidian: persian ? "مشکی خالص" : "Obsidian"
+        case .tinted: persian ? "هم‌رنگ اصلی" : "Accent Tint"
+        case .warmPaper: persian ? "کاغذی گرم" : "Warm Sand"
+        case .aurora: persian ? "شفق رنگی" : "Aurora"
+        }
+    }
+
+    var forcesDarkSurface: Bool {
+        self == .midnight || self == .obsidian
+    }
+}
+
+enum WidgetAppearanceMode: String, CaseIterable, Codable, Equatable, Sendable {
+    case system
+    case light
+    case dark
+
+    func title(persian: Bool) -> String {
+        switch self {
+        case .system: persian ? "ظاهر مک" : "Follow Mac"
+        case .light: persian ? "همیشه روشن" : "Light"
+        case .dark: persian ? "همیشه تیره" : "Dark"
+        }
+    }
+}
+
+enum WidgetCardContrast: String, CaseIterable, Codable, Equatable, Sendable {
+    case subtle
+    case balanced
+    case elevated
+
+    func title(persian: Bool) -> String {
+        switch self {
+        case .subtle: persian ? "ملایم" : "Subtle"
+        case .balanced: persian ? "متعادل" : "Balanced"
+        case .elevated: persian ? "کنتراست بالا" : "High Contrast"
+        }
+    }
+}
+
+enum WidgetHolidayTone: String, CaseIterable, Codable, Equatable, Sendable {
+    case red
+    case coral
+    case amber
+    case accent
+
+    func title(persian: Bool) -> String {
+        switch self {
+        case .red: persian ? "قرمز کلاسیک" : "Classic Red"
+        case .coral: persian ? "مرجانی ملایم" : "Soft Coral"
+        case .amber: persian ? "طلایی گرم" : "Warm Gold"
+        case .accent: persian ? "هم‌رنگ اصلی" : "Match Accent"
+        }
+    }
+}
+
+struct WidgetStyleConfig: Codable, Equatable, Sendable {
+    var preset: WidgetStylePreset = .system
+    var appearance: WidgetAppearanceMode = .system
+    var cardContrast: WidgetCardContrast = .balanced
+    var holidayTone: WidgetHolidayTone = .red
+    var useCustomAccent: Bool = false
+    var customAccentColor: CountdownColor = .cobalt
+    var showDots: Bool = true
+    var showSecondaryDates: Bool = true
+    var showWeather: Bool = true
+    var showCompletedTasks: Bool = true
+
+    static let `default` = WidgetStyleConfig()
+
+    func effectiveAccent(fallback: CountdownColor) -> CountdownColor {
+        useCustomAccent ? customAccentColor : fallback
+    }
+
+    func resolvedScheme(system: ColorScheme) -> ColorScheme {
+        if preset.forcesDarkSurface && appearance == .system {
+            return .dark
+        }
+        switch appearance {
+        case .system: return system
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
+
+    func accentColor(scheme: ColorScheme, fallback: CountdownColor, isMonochrome: Bool = false) -> Color {
+        if isMonochrome { return .primary }
+        return effectiveAccent(fallback: fallback).color(in: scheme, forText: scheme == .light)
+    }
+
+    func accentBarColor(scheme: ColorScheme, fallback: CountdownColor, isMonochrome: Bool = false) -> Color {
+        if isMonochrome { return .primary }
+        return effectiveAccent(fallback: fallback).color(in: scheme, forText: false)
+    }
+
+    func cardFill(scheme: ColorScheme, fallback: CountdownColor, isMonochrome: Bool = false) -> Color {
+        if isMonochrome { return .primary.opacity(0.08) }
+        let lift: Double = switch cardContrast {
+        case .subtle: 0.62
+        case .balanced: 1.0
+        case .elevated: 1.48
+        }
+        if scheme == .dark {
+            switch preset {
+            case .system: return Color.white.opacity(min(0.18, 0.07 * lift))
+            case .midnight: return Color(.sRGB, red: 0.56, green: 0.72, blue: 1.0, opacity: min(0.19, 0.085 * lift))
+            case .obsidian: return Color.white.opacity(min(0.16, 0.065 * lift))
+            case .tinted: return effectiveAccent(fallback: fallback).color(in: .dark, forText: false).opacity(min(0.22, 0.11 * lift))
+            case .warmPaper: return Color(.sRGB, red: 1.0, green: 0.94, blue: 0.84, opacity: min(0.18, 0.08 * lift))
+            case .aurora: return Color.white.opacity(min(0.19, 0.085 * lift))
+            }
+        } else {
+            switch preset {
+            case .system: return Color.white.opacity(min(0.86, 0.55 * lift))
+            case .midnight: return Color(.sRGB, red: 0.93, green: 0.96, blue: 1.0, opacity: min(0.88, 0.65 * lift))
+            case .obsidian: return Color.white.opacity(min(0.85, 0.60 * lift))
+            case .tinted: return Color.white.opacity(min(0.84, 0.58 * lift))
+            case .warmPaper: return Color(.sRGB, red: 1.0, green: 0.985, blue: 0.955, opacity: min(0.92, 0.70 * lift))
+            case .aurora: return Color.white.opacity(min(0.84, 0.58 * lift))
+            }
+        }
+    }
+
+    func cardStroke(scheme: ColorScheme, fallback: CountdownColor, isMonochrome: Bool = false) -> Color {
+        if isMonochrome { return .primary.opacity(0.14) }
+        let mult: Double = switch cardContrast {
+        case .subtle: 0.55
+        case .balanced: 1.0
+        case .elevated: 1.85
+        }
+        if scheme == .dark {
+            switch preset {
+            case .midnight: return Color(.sRGB, red: 0.58, green: 0.75, blue: 1.0, opacity: min(0.32, 0.15 * mult))
+            case .tinted: return effectiveAccent(fallback: fallback).color(in: .dark, forText: false).opacity(min(0.36, 0.18 * mult))
+            case .warmPaper: return Color(.sRGB, red: 0.96, green: 0.87, blue: 0.74, opacity: min(0.28, 0.14 * mult))
+            default: return Color.white.opacity(min(0.28, 0.10 * mult))
+            }
+        } else {
+            switch preset {
+            case .tinted: return effectiveAccent(fallback: fallback).color(in: .light, forText: false).opacity(min(0.28, 0.14 * mult))
+            case .warmPaper: return Color(.sRGB, red: 0.45, green: 0.34, blue: 0.22, opacity: min(0.22, 0.10 * mult))
+            default: return Color.black.opacity(min(0.20, 0.07 * mult))
+            }
+        }
+    }
+
+    func pillFill(scheme: ColorScheme, isMonochrome: Bool = false) -> Color {
+        if isMonochrome { return .primary.opacity(0.12) }
+        let mult: Double = switch cardContrast {
+        case .subtle: 0.78
+        case .balanced: 1.0
+        case .elevated: 1.35
+        }
+        return scheme == .dark
+            ? Color.white.opacity(min(0.22, 0.11 * mult))
+            : Color.black.opacity(min(0.14, 0.065 * mult))
+    }
+
+    func dividerColor(scheme: ColorScheme, isMonochrome: Bool = false) -> Color {
+        if isMonochrome { return .primary.opacity(0.18) }
+        let mult: Double = switch cardContrast {
+        case .subtle: 0.75
+        case .balanced: 1.0
+        case .elevated: 1.45
+        }
+        return scheme == .dark
+            ? Color.white.opacity(min(0.24, 0.12 * mult))
+            : Color.black.opacity(min(0.18, 0.09 * mult))
+    }
+
+    func holidayColor(scheme: ColorScheme, fallback: CountdownColor, isMonochrome: Bool = false) -> Color {
+        if isMonochrome { return .primary }
+        switch holidayTone {
+        case .red:
+            return .red
+        case .coral:
+            return scheme == .dark
+                ? Color(.sRGB, red: 1.0, green: 0.48, blue: 0.45)
+                : Color(.sRGB, red: 0.85, green: 0.27, blue: 0.26)
+        case .amber:
+            return scheme == .dark
+                ? Color(.sRGB, red: 0.99, green: 0.76, blue: 0.28)
+                : Color(.sRGB, red: 0.78, green: 0.49, blue: 0.04)
+        case .accent:
+            return accentColor(scheme: scheme, fallback: fallback, isMonochrome: false)
+        }
+    }
+
+    @ViewBuilder
+    func backgroundView(scheme: ColorScheme, fallback: CountdownColor) -> some View {
+        let accent = effectiveAccent(fallback: fallback).color(in: scheme, forText: false)
+        switch preset {
+        case .system:
+            if scheme == .dark {
+                Color(.sRGB, red: 0.11, green: 0.12, blue: 0.15, opacity: 0.90)
+            } else {
+                Color(.sRGB, red: 0.96, green: 0.97, blue: 0.99, opacity: 0.94)
+            }
+        case .midnight:
+            if scheme == .dark {
+                LinearGradient(
+                    colors: [
+                        Color(.sRGB, red: 0.06, green: 0.10, blue: 0.20),
+                        Color(.sRGB, red: 0.09, green: 0.14, blue: 0.27)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            } else {
+                LinearGradient(
+                    colors: [
+                        Color(.sRGB, red: 0.90, green: 0.94, blue: 0.99),
+                        Color(.sRGB, red: 0.84, green: 0.90, blue: 0.98)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            }
+        case .obsidian:
+            if scheme == .dark {
+                Color(.sRGB, red: 0.05, green: 0.055, blue: 0.065)
+            } else {
+                Color(.sRGB, red: 0.94, green: 0.945, blue: 0.955)
+            }
+        case .tinted:
+            ZStack {
+                if scheme == .dark {
+                    Color(.sRGB, red: 0.09, green: 0.10, blue: 0.13)
+                    LinearGradient(
+                        colors: [accent.opacity(0.28), accent.opacity(0.10)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                } else {
+                    Color(.sRGB, red: 0.97, green: 0.975, blue: 0.99)
+                    LinearGradient(
+                        colors: [accent.opacity(0.18), accent.opacity(0.06)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                }
+            }
+        case .warmPaper:
+            if scheme == .dark {
+                LinearGradient(
+                    colors: [
+                        Color(.sRGB, red: 0.16, green: 0.14, blue: 0.12),
+                        Color(.sRGB, red: 0.12, green: 0.105, blue: 0.095)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            } else {
+                LinearGradient(
+                    colors: [
+                        Color(.sRGB, red: 0.985, green: 0.965, blue: 0.93),
+                        Color(.sRGB, red: 0.955, green: 0.925, blue: 0.875)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            }
+        case .aurora:
+            ZStack {
+                if scheme == .dark {
+                    Color(.sRGB, red: 0.08, green: 0.09, blue: 0.14)
+                    LinearGradient(
+                        colors: [
+                            accent.opacity(0.32),
+                            Color(.sRGB, red: 0.42, green: 0.24, blue: 0.72, opacity: 0.24),
+                            Color(.sRGB, red: 0.06, green: 0.56, blue: 0.58, opacity: 0.20)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                } else {
+                    Color(.sRGB, red: 0.96, green: 0.97, blue: 0.995)
+                    LinearGradient(
+                        colors: [
+                            accent.opacity(0.20),
+                            Color(.sRGB, red: 0.55, green: 0.36, blue: 0.85, opacity: 0.14),
+                            Color(.sRGB, red: 0.12, green: 0.68, blue: 0.70, opacity: 0.12)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                }
+            }
+        }
+    }
+}
+
 struct WidgetSnapshot: Codable, Equatable, Sendable {
     var version: Int = 1
     var generatedAt: Date
@@ -111,6 +415,75 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     var weather: WidgetWeatherData?
     var items: [WidgetAgendaItem]
     var overdue: [WidgetAgendaItem]
+    var style: WidgetStyleConfig = .default
+
+    init(
+        version: Int = 1,
+        generatedAt: Date,
+        fa: Bool,
+        persianPrimary: Bool,
+        secondary: Bool,
+        timeZoneID: String,
+        countdownColor: CountdownColor,
+        darkCountdownCard: Bool,
+        darkMonthGrid: Bool,
+        showOccasionNames: Bool,
+        showReligious: Bool,
+        showCultural: Bool,
+        showProfessions: Bool,
+        showInternational: Bool,
+        regions: [String],
+        weatherEnabled: Bool,
+        weather: WidgetWeatherData?,
+        items: [WidgetAgendaItem],
+        overdue: [WidgetAgendaItem],
+        style: WidgetStyleConfig = .default
+    ) {
+        self.version = version
+        self.generatedAt = generatedAt
+        self.fa = fa
+        self.persianPrimary = persianPrimary
+        self.secondary = secondary
+        self.timeZoneID = timeZoneID
+        self.countdownColor = countdownColor
+        self.darkCountdownCard = darkCountdownCard
+        self.darkMonthGrid = darkMonthGrid
+        self.showOccasionNames = showOccasionNames
+        self.showReligious = showReligious
+        self.showCultural = showCultural
+        self.showProfessions = showProfessions
+        self.showInternational = showInternational
+        self.regions = regions
+        self.weatherEnabled = weatherEnabled
+        self.weather = weather
+        self.items = items
+        self.overdue = overdue
+        self.style = style
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        version = try c.decodeIfPresent(Int.self, forKey: .version) ?? 1
+        generatedAt = try c.decode(Date.self, forKey: .generatedAt)
+        fa = try c.decode(Bool.self, forKey: .fa)
+        persianPrimary = try c.decode(Bool.self, forKey: .persianPrimary)
+        secondary = try c.decode(Bool.self, forKey: .secondary)
+        timeZoneID = try c.decode(String.self, forKey: .timeZoneID)
+        countdownColor = try c.decode(CountdownColor.self, forKey: .countdownColor)
+        darkCountdownCard = try c.decode(Bool.self, forKey: .darkCountdownCard)
+        darkMonthGrid = try c.decode(Bool.self, forKey: .darkMonthGrid)
+        showOccasionNames = try c.decode(Bool.self, forKey: .showOccasionNames)
+        showReligious = try c.decode(Bool.self, forKey: .showReligious)
+        showCultural = try c.decode(Bool.self, forKey: .showCultural)
+        showProfessions = try c.decode(Bool.self, forKey: .showProfessions)
+        showInternational = try c.decode(Bool.self, forKey: .showInternational)
+        regions = try c.decode([String].self, forKey: .regions)
+        weatherEnabled = try c.decode(Bool.self, forKey: .weatherEnabled)
+        weather = try c.decodeIfPresent(WidgetWeatherData.self, forKey: .weather)
+        items = try c.decode([WidgetAgendaItem].self, forKey: .items)
+        overdue = try c.decode([WidgetAgendaItem].self, forKey: .overdue)
+        style = try c.decodeIfPresent(WidgetStyleConfig.self, forKey: .style) ?? .default
+    }
 
     var primaryCalendar: Calendar.Identifier { persianPrimary ? .persian : .gregorian }
 
@@ -447,6 +820,9 @@ enum WidgetSnapshotSync {
         while cursor <= endDay {
             let dayItems = agenda.on(cursor, zone)
             for item in dayItems {
+                if !options.widgetShowCompletedTasks && item.kind == .task && item.done {
+                    continue
+                }
                 let source: String
                 if let apple = item.apple {
                     source = apple.calendarTitle.isEmpty ? (fa ? "مک" : "Apple") : apple.calendarTitle
@@ -497,7 +873,7 @@ enum WidgetSnapshotSync {
         }
 
         let weatherData: WidgetWeatherData?
-        if options.weatherEnabled, let ws = weatherSnapshot {
+        if options.weatherEnabled && options.widgetShowWeather, let ws = weatherSnapshot {
             weatherData = WidgetWeatherData(
                 temperatureCelsius: ws.temperatureCelsius,
                 conditionRaw: ws.condition.rawValue,
@@ -515,7 +891,7 @@ enum WidgetSnapshotSync {
             generatedAt: now,
             fa: fa,
             persianPrimary: options.persianPrimary,
-            secondary: options.secondary,
+            secondary: options.widgetShowSecondaryDates,
             timeZoneID: options.timeZoneID,
             countdownColor: options.countdownColor,
             darkCountdownCard: options.darkCountdownCard,
@@ -526,10 +902,11 @@ enum WidgetSnapshotSync {
             showProfessions: options.professions,
             showInternational: options.international,
             regions: Array(options.regions).sorted(),
-            weatherEnabled: options.weatherEnabled,
+            weatherEnabled: options.weatherEnabled && options.widgetShowWeather,
             weather: weatherData,
             items: collected,
-            overdue: overdueItems
+            overdue: overdueItems,
+            style: options.widgetStyle
         )
     }
 

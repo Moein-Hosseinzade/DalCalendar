@@ -17,43 +17,38 @@ struct WidgetTheme {
     let scheme: ColorScheme
     let renderingMode: WidgetRenderingMode
     let countdownColor: CountdownColor
+    let style: WidgetStyleConfig
 
     var isMonochrome: Bool {
         renderingMode != .fullColor
     }
 
     var accent: Color {
-        if isMonochrome { return .primary }
-        return countdownColor.color(in: scheme, forText: scheme == .light)
+        style.accentColor(scheme: scheme, fallback: countdownColor, isMonochrome: isMonochrome)
     }
 
     var accentBar: Color {
-        if isMonochrome { return .primary }
-        return countdownColor.color(in: scheme, forText: false)
+        style.accentBarColor(scheme: scheme, fallback: countdownColor, isMonochrome: isMonochrome)
     }
 
     var cardFill: Color {
-        if isMonochrome { return .primary.opacity(0.08) }
-        return scheme == .dark ? Color.white.opacity(0.07) : Color.white.opacity(0.55)
+        style.cardFill(scheme: scheme, fallback: countdownColor, isMonochrome: isMonochrome)
     }
 
     var cardStroke: Color {
-        if isMonochrome { return .primary.opacity(0.14) }
-        return scheme == .dark ? Color.white.opacity(0.10) : Color.black.opacity(0.07)
+        style.cardStroke(scheme: scheme, fallback: countdownColor, isMonochrome: isMonochrome)
     }
 
     var pillFill: Color {
-        if isMonochrome { return .primary.opacity(0.12) }
-        return scheme == .dark ? Color.white.opacity(0.11) : Color.black.opacity(0.065)
+        style.pillFill(scheme: scheme, isMonochrome: isMonochrome)
     }
 
     var divider: Color {
-        if isMonochrome { return .primary.opacity(0.18) }
-        return scheme == .dark ? Color.white.opacity(0.12) : Color.black.opacity(0.09)
+        style.dividerColor(scheme: scheme, isMonochrome: isMonochrome)
     }
 
     var holiday: Color {
-        isMonochrome ? .primary : .red
+        style.holidayColor(scheme: scheme, fallback: countdownColor, isMonochrome: isMonochrome)
     }
 
     var eventDot: Color {
@@ -595,12 +590,16 @@ struct WidgetMonthGridView: View {
 
     var body: some View {
         let weekRows = weeks
-        let primarySize: CGFloat = compact ? 9.5 : (expanded ? 14 : 11.5)
+        let isCompactSixRow = compact && weekRows.count >= 6
+        let primarySize: CGFloat = isCompactSixRow ? 9 : (compact ? 9.5 : (expanded ? 13.5 : 11.5))
         let secondarySize: CGFloat = expanded ? 8 : 7.5
-        let showSecondary = !compact && snapshot.secondary
-        let cellHeight: CGFloat = compact ? 15 : (expanded ? (weekRows.count >= 6 ? 27 : 33) : (weekRows.count >= 6 ? 21 : 25))
+        let showSecondary = !compact && snapshot.secondary && snapshot.style.showSecondaryDates
+        let cellHeight: CGFloat = isCompactSixRow ? 13 : (compact ? 15 : (expanded ? (weekRows.count >= 6 ? 24 : 29) : (weekRows.count >= 6 ? 21 : 25)))
+        let rowSpacing: CGFloat = isCompactSixRow ? 1 : 2
+        let dotSpacing: CGFloat = isCompactSixRow ? 0.5 : 1
+        let dotRowHeight: CGFloat = isCompactSixRow ? 3.5 : 4
 
-        VStack(spacing: compact ? 2 : (expanded ? 3 : 2)) {
+        VStack(spacing: rowSpacing) {
             HStack(spacing: 0) {
                 ForEach(Array(headers.enumerated()), id: \.offset) { idx, label in
                     let isWknd = primary == .persian ? idx == 0 : (idx == 0 || idx == 6)
@@ -618,14 +617,14 @@ struct WidgetMonthGridView: View {
                         let inMonth = day.parts(primary).month == activeMonth
                         let isToday = day == today
                         let isHol = WidgetDateHelper.isDayHoliday(day, snapshot: snapshot)
-                        let hasEv = inMonth && snapshot.hasEvent(on: day)
-                        let hasTk = inMonth && snapshot.hasUncheckedTask(on: day)
+                        let hasEv = snapshot.style.showDots && inMonth && snapshot.hasEvent(on: day)
+                        let hasTk = snapshot.style.showDots && inMonth && snapshot.hasUncheckedTask(on: day)
                         let pDay = day.parts(primary).day ?? 1
                         let sDay = day.parts(secondary).day ?? 1
                         let pText = primary == .persian ? digits(pDay) : String(pDay)
                         let sText = secondary == .persian ? digits(sDay) : String(sDay)
 
-                        VStack(spacing: 1) {
+                        VStack(spacing: dotSpacing) {
                             ZStack {
                                 if isToday && showTodayCircle {
                                     Circle()
@@ -667,7 +666,7 @@ struct WidgetMonthGridView: View {
                                         .frame(width: expanded ? 3.5 : 3, height: expanded ? 3.5 : 3)
                                 }
                             }
-                            .frame(height: 4)
+                            .frame(height: dotRowHeight)
                         }
                         .frame(maxWidth: .infinity)
                     }
@@ -688,22 +687,22 @@ struct WidgetContainerShell<Content: View>: View {
     @ViewBuilder let content: (WidgetTheme) -> Content
 
     var body: some View {
+        let style = entry.snapshot.style
+        let effectiveScheme = style.resolvedScheme(system: scheme)
         let theme = WidgetTheme(
-            scheme: scheme,
+            scheme: effectiveScheme,
             renderingMode: renderingMode,
-            countdownColor: entry.snapshot.countdownColor
+            countdownColor: entry.snapshot.countdownColor,
+            style: style
         )
         content(theme)
             .padding(padding)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .environment(\.colorScheme, effectiveScheme)
             .environment(\.layoutDirection, entry.fa ? .rightToLeft : .leftToRight)
             .widgetURL(deepLink.url)
             .containerBackground(for: .widget) {
-                if scheme == .dark {
-                    Color(.sRGB, red: 0.11, green: 0.12, blue: 0.15, opacity: 0.88)
-                } else {
-                    Color(.sRGB, red: 0.96, green: 0.97, blue: 0.99, opacity: 0.92)
-                }
+                style.backgroundView(scheme: effectiveScheme, fallback: entry.snapshot.countdownColor)
             }
     }
 }

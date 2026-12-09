@@ -206,6 +206,16 @@ struct StandardTimeZone: Identifiable, Hashable {
     @Published var weatherProvider: WeatherProvider { didSet { save(weatherProvider.rawValue,"weatherProvider") } }
     @Published var weatherUnit: TemperatureUnit { didSet { save(weatherUnit.rawValue,"weatherUnit") } }
     @Published var weatherRefreshMinutes: WeatherRefreshInterval { didSet { save(weatherRefreshMinutes.rawValue,"weatherRefreshMinutes") } }
+    @Published var widgetStylePreset: WidgetStylePreset { didSet { save(widgetStylePreset.rawValue,"widgetStylePreset") } }
+    @Published var widgetAppearance: WidgetAppearanceMode { didSet { save(widgetAppearance.rawValue,"widgetAppearance") } }
+    @Published var widgetCardContrast: WidgetCardContrast { didSet { save(widgetCardContrast.rawValue,"widgetCardContrast") } }
+    @Published var widgetHolidayTone: WidgetHolidayTone { didSet { save(widgetHolidayTone.rawValue,"widgetHolidayTone") } }
+    @Published var widgetUseCustomAccent: Bool { didSet { save(widgetUseCustomAccent,"widgetUseCustomAccent") } }
+    @Published var widgetAccentColor: CountdownColor { didSet { save(widgetAccentColor.rawValue,"widgetAccentColor") } }
+    @Published var widgetShowDots: Bool { didSet { save(widgetShowDots,"widgetShowDots") } }
+    @Published var widgetShowSecondaryDates: Bool { didSet { save(widgetShowSecondaryDates,"widgetShowSecondaryDates") } }
+    @Published var widgetShowWeather: Bool { didSet { save(widgetShowWeather,"widgetShowWeather") } }
+    @Published var widgetShowCompletedTasks: Bool { didSet { save(widgetShowCompletedTasks,"widgetShowCompletedTasks") } }
     var regions: Set<String> {
         var result = Set<String>()
         if followRegion, let region = Locale.autoupdatingCurrent.region?.identifier { result.insert(region) }
@@ -254,6 +264,42 @@ struct StandardTimeZone: Identifiable, Hashable {
         weatherUnit = d.string(forKey:"weatherUnit").flatMap(TemperatureUnit.init(rawValue:)) ?? .systemDefault
         let savedRefresh = d.integer(forKey:"weatherRefreshMinutes")
         weatherRefreshMinutes = WeatherRefreshInterval(rawValue:savedRefresh) ?? .thirtyMinutes
+        widgetStylePreset = d.string(forKey:"widgetStylePreset").flatMap(WidgetStylePreset.init(rawValue:)) ?? .system
+        widgetAppearance = d.string(forKey:"widgetAppearance").flatMap(WidgetAppearanceMode.init(rawValue:)) ?? .system
+        widgetCardContrast = d.string(forKey:"widgetCardContrast").flatMap(WidgetCardContrast.init(rawValue:)) ?? .balanced
+        widgetHolidayTone = d.string(forKey:"widgetHolidayTone").flatMap(WidgetHolidayTone.init(rawValue:)) ?? .red
+        widgetUseCustomAccent = d.bool(forKey:"widgetUseCustomAccent")
+        widgetAccentColor = d.string(forKey:"widgetAccentColor").flatMap(CountdownColor.init(rawValue:)) ?? .cobalt
+        widgetShowDots = d.object(forKey:"widgetShowDots") as? Bool ?? true
+        widgetShowSecondaryDates = d.object(forKey:"widgetShowSecondaryDates") as? Bool ?? true
+        widgetShowWeather = d.object(forKey:"widgetShowWeather") as? Bool ?? true
+        widgetShowCompletedTasks = d.object(forKey:"widgetShowCompletedTasks") as? Bool ?? true
+    }
+    var widgetStyle: WidgetStyleConfig {
+        WidgetStyleConfig(
+            preset: widgetStylePreset,
+            appearance: widgetAppearance,
+            cardContrast: widgetCardContrast,
+            holidayTone: widgetHolidayTone,
+            useCustomAccent: widgetUseCustomAccent,
+            customAccentColor: widgetAccentColor,
+            showDots: widgetShowDots,
+            showSecondaryDates: widgetShowSecondaryDates,
+            showWeather: widgetShowWeather,
+            showCompletedTasks: widgetShowCompletedTasks
+        )
+    }
+    func resetWidgetStyle() {
+        widgetStylePreset = .system
+        widgetAppearance = .system
+        widgetCardContrast = .balanced
+        widgetHolidayTone = .red
+        widgetUseCustomAccent = false
+        widgetAccentColor = countdownColor
+        widgetShowDots = true
+        widgetShowSecondaryDates = true
+        widgetShowWeather = true
+        widgetShowCompletedTasks = true
     }
     func save(_ value: Any, _ key: String) { if !checkpoint { defaults.set(value,forKey:key) } }
     func applyAppearance() {
@@ -296,6 +342,7 @@ struct LocalBackup: Codable {
     let weatherProvider: WeatherProvider?
     let weatherUnit: TemperatureUnit?
     let weatherRefreshMinutes: WeatherRefreshInterval?
+    let widgetStyle: WidgetStyleConfig?
     let professions: Bool?
     let international: Bool?
     let version: Int
@@ -319,6 +366,7 @@ struct LocalBackup: Codable {
         weatherProvider = o.weatherProvider
         weatherUnit = o.weatherUnit
         weatherRefreshMinutes = o.weatherRefreshMinutes
+        widgetStyle = o.widgetStyle
         persianPrimary = o.persianPrimary; secondary = o.secondary; tehran = o.timeZoneID == "Asia/Tehran"
         names = o.names; religious = o.religious; cultural = o.cultural
         professions = o.professions; international = o.international
@@ -354,6 +402,18 @@ struct LocalBackup: Codable {
         if let weatherProvider { o.weatherProvider = weatherProvider }
         if let weatherUnit { o.weatherUnit = weatherUnit }
         if let weatherRefreshMinutes { o.weatherRefreshMinutes = weatherRefreshMinutes }
+        if let widgetStyle {
+            o.widgetStylePreset = widgetStyle.preset
+            o.widgetAppearance = widgetStyle.appearance
+            o.widgetCardContrast = widgetStyle.cardContrast
+            o.widgetHolidayTone = widgetStyle.holidayTone
+            o.widgetUseCustomAccent = widgetStyle.useCustomAccent
+            o.widgetAccentColor = widgetStyle.customAccentColor
+            o.widgetShowDots = widgetStyle.showDots
+            o.widgetShowSecondaryDates = widgetStyle.showSecondaryDates
+            o.widgetShowWeather = widgetStyle.showWeather
+            o.widgetShowCompletedTasks = widgetStyle.showCompletedTasks
+        }
         o.secondary = secondary
         o.timeZoneID = timeZoneID ?? (tehran ? "Asia/Tehran" : StandardTimeZone.systemID)
         o.names = names; o.religious = religious

@@ -2,6 +2,40 @@
 
 ---
 
+## 1.9.0 (build 69) — 2026-12-08
+
+### Added
+
+- **Widgets Settings Tab & Live Style Customizer (`WidgetPreferences.swift`, `Controls.swift`, `WidgetSnapshot.swift`)**:
+  - Added a dedicated **Widgets** (`ویجت‌ها`) tab to Settings with an interactive live preview canvas supporting three switchable sample widget layouts (**Month**, **Agenda**, and **Poster**) that update instantaneously as settings change.
+  - Added 6 widget color style presets (**System Glass**, **Midnight Ink**, **Obsidian**, **Accent Tint**, **Warm Sand**, **Aurora**), independent widget appearance override (**Follow Mac**, **Light**, **Dark**), optional custom 20-color widget accent picker, weekend & holiday color tone selector (**Classic Red**, **Soft Coral**, **Warm Gold**, **Match Accent**), and inner card contrast control (**Subtle**, **Balanced**, **High Contrast**).
+  - Added dedicated widget content toggles (**Show event & task dots**, **Show secondary calendar dates**, **Show weather on widgets**, **Show completed tasks in widget agenda**), plus **Refresh Widgets** and **Reset Widget Style** actions, persisted in `UserDefaults` and local backups and synced live across all 20 macOS desktop widgets.
+
+### Modified
+
+- **Widget #9 (`AgendaCommandCenterView`) Spacing & Paging**:
+  - Tuned vertical budget and outer padding (`14pt`) to real macOS `.systemLarge` (`344×344pt`) dimensions so top date header and bottom action pills never touch widget borders on busy days.
+  - Moved the events/tasks count next to the **Today** (`امروز`) label and placed interactive `‹ 1/N ›` paging (`StepWidgetAgendaPageIntent`) in the trailing header slot.
+- **Widget #8 (`FullDualCalendarMonthlyView`) Margins**:
+  - Increased top widget margin by `+3 pt` (`15 pt` total) and expanded bottom outer/inner month grid margins so the bottom week row’s activity dots sit cleanly inside the rounded card border.
+- **Widget #10 (`PanoramicDesktopBoardView`) Bottom Margin**:
+  - Increased bottom widget margin by `+5 pt` (`19 pt` total) and tuned vertical month-grid card spacing so the countdown bar and bottom summary cards sit cleanly above the widget border in both 5-week and 6-week months.
+- **Widget #5 (`CompactMonthMiniGridView`) 6-Row Margin Stability & Full Today Date**:
+  - Scaled compact 6-row month grid metrics in `WidgetMonthGridView` (`cellHeight: 13`, `rowSpacing: 1`, `dotRowHeight: 3.5`) so 6-week months keep the exact same outer top and bottom margins as 5-week months without pushing content toward the widget border.
+  - Replaced the secondary month range subtitle (`Apr - May 2026`) with today’s full secondary date (e.g. `Tue, Dec 8, 2026` in Persian mode).
+- **Widget #11 (`TearOffCalendarPosterView`) Corner Margins**:
+  - Increased inner left, right, top (`8 → 12 pt`), and bottom (`7 → 11 pt`) margins by `+4 pt` so header labels, bottom secondary date, and activity dots sit comfortably clear of the `.systemSmall` rounded corners.
+- **Widget #3 (`DualDateFlipWeatherView`) Margins & Card Layout**:
+  - Increased outer widget padding to `12 pt` and paired each card’s calendar label with its weekday on a single header row so the weather pill and Gregorian card sit cleanly inside the `.systemSmall` (`164×164 pt`) border without overflow.
+- **Widget #7 (`HolidaysHorizonView`) Margins**:
+  - Re-budgeted header typography, card vertical padding (`3.5 pt`), and inter-card spacing (`4 pt`) with `12 pt` outer padding so all 3 upcoming holiday cards and the header stay well clear of the `.systemMedium` (`344×164 pt`) top and bottom borders.
+- **Widget #1 (`TodayGlassTileView`) Glass Day Medallion & Margins**:
+  - Replaced the flat yellow circle with a translucent accent-tinted frosted glass medallion (soft radial halo + specular top-lit rim) and increased margins on all four sides (`15 pt`) so weekday and bottom counters sit cleanly away from the `.systemSmall` rounded corners.
+
+### Removed
+
+- No removals.
+
 ## 1.8.1 (build 68) — 2026-12-08
 
 ### Added
