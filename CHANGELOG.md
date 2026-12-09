@@ -2,6 +2,23 @@
 
 ---
 
+## 1.10.1 (build 74) — 2026-12-09
+
+### Added
+
+- No additions.
+
+### Modified
+
+- **Widget #23 (`HolidayCountdownSmallView`) Multi-Line Occasion Title (`SmallWidgetsExtra.swift`)**:
+  - Allowed longer holiday and occasion titles to wrap cleanly across up to 2 centered lines (`13 pt`, `minimumScaleFactor(0.78)`) instead of truncating after a single line.
+
+### Removed
+
+- No removals.
+
+---
+
 ## 1.10.0 (build 73) — 2026-12-09
 
 ### Added

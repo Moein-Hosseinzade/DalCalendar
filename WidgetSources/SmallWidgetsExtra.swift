@@ -290,8 +290,9 @@ struct HolidayCountdownSmallView: View {
                     }
 
                     Text(nextHol.title)
-                        .font(WidgetFont.bold(13.5))
-                        .lineLimit(1)
+                        .font(WidgetFont.bold(13))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
                         .minimumScaleFactor(0.78)
                         .truncationMode(.tail)
                 } else {
