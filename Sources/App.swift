@@ -100,7 +100,11 @@ import CoreText
                 }
             }
             processWidgetPendingActions()
-            scheduleWidgetSync(immediate: true)
+            WidgetSnapshotSync.reconcileExtensionAfterLaunch(
+                options: options,
+                agenda: agenda,
+                weatherSnapshot: WeatherService.shared.snapshot
+            )
         }
         statusPreferences = options.$menuBarDateFormat.combineLatest(options.$persianPrimary,options.$timeZoneID,options.$menuBarAgendaIndicator)
             .combineLatest(options.$language)

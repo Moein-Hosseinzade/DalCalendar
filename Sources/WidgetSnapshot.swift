@@ -1,6 +1,10 @@
 import Darwin
 import Foundation
 import SwiftUI
+#if !DAL_WIDGET_EXTENSION
+import AppKit
+import CoreServices
+#endif
 #if canImport(WidgetKit)
 import WidgetKit
 #endif
@@ -921,6 +925,126 @@ enum WidgetSnapshotSync {
         let snapshot = build(options: options, agenda: agenda, weatherSnapshot: weatherSnapshot)
         if WidgetSharedStore.saveSnapshot(snapshot, base: base), reload {
             WidgetSharedStore.reloadAllWidgets()
+        }
+    }
+
+    enum ExtensionSyncAction: Equatable {
+        case none
+        case registerOnly
+        case hardReloadAfterUpgrade
+    }
+
+    static func extensionSyncAction(previousBuild: String?, currentBuild: String) -> ExtensionSyncAction {
+        guard !currentBuild.isEmpty else { return .none }
+        guard let previousBuild, !previousBuild.isEmpty else { return .registerOnly }
+        return previousBuild == currentBuild ? .none : .hardReloadAfterUpgrade
+    }
+
+    /// Ensures the embedded WidgetKit extension is registered on first launch and
+    /// clears stale suspended `.appex` processes + LaunchServices cache after app updates
+    /// (preventing macOS `Bundle version did not match` reload failures).
+    static func reconcileExtensionAfterLaunch(
+        options: Options,
+        agenda: Agenda,
+        weatherSnapshot: WeatherSnapshot?
+    ) {
+        guard !options.checkpoint else { return }
+        publish(options: options, agenda: agenda, weatherSnapshot: weatherSnapshot, reload: false)
+
+        let defaultsKey = "lastWidgetExtensionBuild"
+        let currentBuild = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
+        let previousBuild = UserDefaults.standard.string(forKey: defaultsKey)
+        let action = extensionSyncAction(previousBuild: previousBuild, currentBuild: currentBuild)
+
+        if !currentBuild.isEmpty && previousBuild != currentBuild {
+            UserDefaults.standard.set(currentBuild, forKey: defaultsKey)
+        }
+
+        switch action {
+        case .none:
+            WidgetSharedStore.reloadAllWidgets()
+        case .registerOnly:
+            refreshExtensionHost(terminateExtension: false, restartNotificationCenter: false) {
+                WidgetSharedStore.reloadAllWidgets()
+            }
+        case .hardReloadAfterUpgrade:
+            refreshExtensionHost(terminateExtension: true, restartNotificationCenter: true) {
+                WidgetSharedStore.reloadAllWidgets()
+            }
+        }
+    }
+
+    /// Publishes a fresh snapshot and forces macOS to respawn the widget extension from
+    /// the currently installed bundle before reloading all timelines.
+    static func forceRefreshWidgets(
+        options: Options,
+        agenda: Agenda,
+        weatherSnapshot: WeatherSnapshot?,
+        completion: (@MainActor () -> Void)? = nil
+    ) {
+        guard !options.checkpoint else {
+            completion?()
+            return
+        }
+        publish(options: options, agenda: agenda, weatherSnapshot: weatherSnapshot, reload: false)
+        refreshExtensionHost(terminateExtension: true, restartNotificationCenter: true) {
+            WidgetSharedStore.reloadAllWidgets()
+            completion?()
+        }
+    }
+
+    private static func refreshExtensionHost(
+        terminateExtension: Bool,
+        restartNotificationCenter: Bool,
+        completion: @escaping @MainActor () -> Void
+    ) {
+        let appURL = Bundle.main.bundleURL
+        guard appURL.pathExtension == "app" else {
+            completion()
+            return
+        }
+        let appexURL = Bundle.main.builtInPlugInsURL?.appendingPathComponent("DalCalendarWidget.appex")
+        let appexPath = appexURL?.path
+        let hasAppex = appexPath.map { FileManager.default.fileExists(atPath: $0) } ?? false
+
+        if terminateExtension {
+            for running in NSRunningApplication.runningApplications(withBundleIdentifier: "local.jey.PersianCalendar.Widget") {
+                running.forceTerminate()
+            }
+        }
+
+        DispatchQueue.global(qos: .userInitiated).async {
+            if terminateExtension {
+                runQuietTool("/usr/bin/pkill", ["-x", "DalCalendarWidget"])
+            }
+            if hasAppex, let appexPath {
+                runQuietTool("/usr/bin/pluginkit", ["-a", appexPath])
+            }
+            // Non-recursive registration keeps DalCalendarWidget.appex attached so
+            // linkd indexes Metadata.appintents (recursive lsregister -R can purge it).
+            LSRegisterURL(appURL as CFURL, true)
+            if restartNotificationCenter {
+                runQuietTool("/usr/bin/killall", ["NotificationCenter"])
+                Thread.sleep(forTimeInterval: 0.4)
+            }
+            DispatchQueue.main.async {
+                completion()
+            }
+        }
+    }
+
+    nonisolated private static func runQuietTool(_ path: String, _ arguments: [String]) {
+        guard FileManager.default.isExecutableFile(atPath: path) else { return }
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: path)
+        task.arguments = arguments
+        task.standardOutput = Pipe()
+        task.standardError = Pipe()
+        do {
+            try task.run()
+            task.waitUntilExit()
+        } catch {
+            // Best-effort helper; ignore if tool is unavailable.
         }
     }
 

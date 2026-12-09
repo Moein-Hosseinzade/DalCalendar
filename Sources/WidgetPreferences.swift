@@ -20,6 +20,7 @@ struct WidgetPreferences: View {
     @ObservedObject private var weather = WeatherService.shared
     @Environment(\.colorScheme) private var systemScheme
     @State private var sampleKind: WidgetSampleKind = .month
+    @State private var isRefreshing = false
     @State private var justRefreshed = false
 
     private var style: WidgetStyleConfig { opt.widgetStyle }
@@ -114,26 +115,34 @@ struct WidgetPreferences: View {
             SettingsGroup(opt.t("همگام‌سازی و بازنشانی", "Sync & reset")) {
                 HStack(spacing: 10) {
                     Button {
-                        WidgetSnapshotSync.publish(
+                        guard !isRefreshing else { return }
+                        isRefreshing = true
+                        justRefreshed = false
+                        WidgetSnapshotSync.forceRefreshWidgets(
                             options: opt,
                             agenda: agenda,
-                            weatherSnapshot: weather.snapshot,
-                            reload: true
-                        )
-                        justRefreshed = true
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
-                            justRefreshed = false
+                            weatherSnapshot: weather.snapshot
+                        ) {
+                            isRefreshing = false
+                            justRefreshed = true
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+                                justRefreshed = false
+                            }
                         }
                     } label: {
                         HStack(spacing: 5) {
-                            Image(systemName: justRefreshed ? "checkmark.circle.fill" : "arrow.clockwise")
-                                .font(.system(size: 11, weight: .semibold))
+                            if isRefreshing {
+                                ProgressView().controlSize(.mini)
+                            } else {
+                                Image(systemName: justRefreshed ? "checkmark.circle.fill" : "arrow.clockwise")
+                                    .font(.system(size: 11, weight: .semibold))
+                            }
                             Text(justRefreshed
                                  ? opt.t("ویجت‌ها به‌روزرسانی شدند", "Widgets Refreshed")
                                  : opt.t("به‌روزرسانی ویجت‌ها", "Refresh Widgets"))
                         }
                     }
-                    .disabled(opt.checkpoint)
+                    .disabled(opt.checkpoint || isRefreshing)
 
                     Spacer()
 

@@ -2,6 +2,22 @@
 
 ---
 
+## 1.9.1 (build 70) — 2026-12-08
+
+### Added
+
+- No additions.
+
+### Modified
+
+- **Automatic Widget Extension Reload After App Updates (`WidgetSnapshot.swift`, `App.swift`, `WidgetPreferences.swift`)**:
+  - Detected build-number upgrades on launch (`lastWidgetExtensionBuild`) and automatically terminated any stale suspended `DalCalendarWidget` `.appex` process, re-registered the app bundle with LaunchServices (`LSRegisterURL`) and `pluginkit`, and refreshed `NotificationCenter` before reloading timelines—preventing macOS `Bundle version did not match` reload failures and 1-hour `chronod` throttling after Sparkle or drag-and-drop updates.
+  - Upgraded the **Refresh Widgets** (`به‌روزرسانی ویجت‌ها`) button in **Settings → Widgets** to perform the same clean extension respawn and timeline reload on demand.
+
+### Removed
+
+- No removals.
+
 ## 1.9.0 (build 69) — 2026-12-08
 
 ### Added

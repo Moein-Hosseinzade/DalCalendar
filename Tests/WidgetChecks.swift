@@ -132,6 +132,12 @@ struct WidgetChecks {
         options.resetWidgetStyle()
         precondition(options.widgetStyle.preset == .system && options.widgetShowDots && options.widgetShowCompletedTasks, "resetWidgetStyle failed")
 
-        print("WidgetChecks passed (\(loaded.items(on: today).count) today items, style/backup/deep-link checks ok)")
+        // 6. Post-update widget extension reconcile policy
+        precondition(WidgetSnapshotSync.extensionSyncAction(previousBuild: nil, currentBuild: "70") == .registerOnly, "Fresh install should registerOnly")
+        precondition(WidgetSnapshotSync.extensionSyncAction(previousBuild: "69", currentBuild: "70") == .hardReloadAfterUpgrade, "Build change should hardReloadAfterUpgrade")
+        precondition(WidgetSnapshotSync.extensionSyncAction(previousBuild: "70", currentBuild: "70") == .none, "Same build should be .none")
+        precondition(WidgetSnapshotSync.extensionSyncAction(previousBuild: "69", currentBuild: "") == .none, "Empty build should be .none")
+
+        print("WidgetChecks passed (\(loaded.items(on: today).count) today items, style/backup/reconcile/deep-link checks ok)")
     }
 }
