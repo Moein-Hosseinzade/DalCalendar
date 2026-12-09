@@ -76,6 +76,9 @@ DalCalendar includes **20 native macOS widgets** across **Small**, **Medium**, *
 | **Large (4)** | **8. Full Dual-Calendar Month** (full-height Persian + Gregorian month grid with weather & Nowruz bar) · **9. Agenda Command Center** (paginated Today, Overdue, and Tomorrow agenda + quick actions) · **18. Dual-Month 60-Day Planner** (current and next months stacked) · **19. Daily Time-Blocking** (hourly timeline with live current-time indicator + tasks) |
 | **Extra Large (2)** | **10. Panoramic Studio Board** (widescreen interactive month grid with circled today, agenda, weather, tomorrow, and next holiday) · **20. Year-at-a-Glance Board** (12-month Solar Hijri map + paginated daily agenda + upcoming occasions) |
 
+
+![Widgets](images/widgets.png)
+
 ### Interactive controls & customization
 
 - **Direct desktop interaction.** Check off tasks right on the desktop, browse months independently on each calendar widget (**#5** and **#10**), click today’s date on **#5** to jump back to the current month, page through busy agendas independently (**#9** and **#20**), or click quick actions to open DalCalendar directly to **New Event**, **New Task**, **Convert Date**, or a specific day.
