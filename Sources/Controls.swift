@@ -1513,7 +1513,20 @@ struct Preferences: View {
             SettingsGroup {
                 HStack(spacing:14) {
                     settingsIcon(64)
-                    VStack(alignment:.leading) { Text("DalCalendar").font(vaz(24,bold:true)); Text(services.version).foregroundStyle(.secondary) }
+                    VStack(alignment:.leading,spacing:3) {
+                        Text("DalCalendar").font(vaz(24,bold:true))
+                        Text(services.version).foregroundStyle(.secondary)
+                        Link(destination:SystemServices.repositoryURL) {
+                            HStack(spacing:5) {
+                                Image(systemName:"arrow.up.right.square")
+                                    .font(.system(size:11,weight:.medium))
+                                Text("github.com/mrkheradmand/DalCalendar")
+                                    .font(vaz(12.5))
+                                    .underline()
+                            }
+                        }
+                        .padding(.top,2)
+                    }
                     Spacer(minLength:0)
                 }
                 .environment(\.layoutDirection,.leftToRight)
@@ -1525,6 +1538,23 @@ struct Preferences: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth:.infinity,alignment:.leading)
                     .environment(\.layoutDirection,.leftToRight)
+            }
+            SettingsGroup(opt.t("پیشنهادات و بازخورد","Suggestions & Feedback")) {
+                Text(opt.t("اگر پیشنهادی دارید، می‌توانید به آدرس زیر ایمیل بزنید:",
+                           "If you have any suggestions, feel free to write to me by email:"))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal:false,vertical:true)
+                LabeledContent(opt.t("ایمیل","Email")) {
+                    Link(destination:SystemServices.feedbackMailtoURL) {
+                        HStack(spacing:5) {
+                            Image(systemName:"envelope")
+                                .font(.system(size:12))
+                            Text(SystemServices.feedbackEmail)
+                                .underline()
+                        }
+                    }
+                    .environment(\.layoutDirection,.leftToRight)
+                }
             }
         }
         }

@@ -56,6 +56,9 @@ enum GitHubUpdateStatus: Equatable {
 @MainActor final class SystemServices: NSObject, ObservableObject {
     static let shared = SystemServices()
     nonisolated static let releasesURL = URL(string:"https://github.com/mrkheradmand/DalCalendar/releases")!
+    nonisolated static let repositoryURL = URL(string:"https://github.com/mrkheradmand/DalCalendar")!
+    nonisolated static let feedbackEmail = "info@massivecoda.com"
+    nonisolated static let feedbackMailtoURL = URL(string:"mailto:info@massivecoda.com")!
     private static let latestReleaseURL = URL(string:"https://api.github.com/repos/mrkheradmand/DalCalendar/releases/latest")!
     private static let updatePreference = "SUEnableAutomaticChecks"
     private static let skippedPromptVersionKey = "skippedUpdatePromptVersion"

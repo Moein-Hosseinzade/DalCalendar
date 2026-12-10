@@ -2,6 +2,24 @@
 
 ---
 
+## 1.10.3 (build 76) — 2026-12-10
+
+### Added
+
+- **Settings → About Project Repository & Feedback Email (`Controls.swift`, `SystemServices.swift`)**:
+  - Added a clickable GitHub repository link directly below the app version in **Settings → About**.
+  - Added a localized **Suggestions & Feedback** (`پیشنهادات و بازخورد`) section below **Credits** with a clickable email link.
+
+### Modified
+
+- No modifications.
+
+### Removed
+
+- No removals.
+
+---
+
 ## 1.10.2 (build 75) — 2026-12-09
 
 ### Added
