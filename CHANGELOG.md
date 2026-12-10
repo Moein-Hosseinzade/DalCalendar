@@ -2,6 +2,24 @@
 
 ---
 
+## 1.12.0 (build 82) — 2026-12-10
+
+### Added
+
+- **Widget #31: `31. Full Month (Crossed Days)` (`LargeWidgets.swift`, `WidgetComponents.swift`, `DalCalendarWidgetBundle.swift`)**:
+  - Added a new `.systemLarge` widget matching `8. Full Dual-Calendar Month` with curved, hand-drawn style diagonal strikethroughs (`PassedDayStrikeShape`) in the progress-bar slate-blue color (`theme.accentBar`) over passed days of the current month.
+  - Added a background-free `+` button on the top-left side of the header in the same `theme.accentBar` color (with `4pt` horizontal hit-area padding on each side) deep-linking to `dalcalendar://new?kind=event` to add a new event.
+
+### Modified
+
+- No modifications.
+
+### Removed
+
+- No removals.
+
+---
+
 ## 1.11.2 (build 81) — 2026-12-10
 
 ### Added

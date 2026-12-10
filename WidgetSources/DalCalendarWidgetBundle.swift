@@ -339,6 +339,17 @@ struct DalWidget30_WeatherDay: Widget {
     }
 }
 
+struct DalWidget31_FullMonthlyCrossed: Widget {
+    let kind = "DalCalendarWidget31_FullMonthlyCrossed"
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: kind, provider: DalWidgetProvider()) { FullDualCalendarMonthlyCrossedView(entry: $0) }
+            .configurationDisplayName("31. Full Month (Crossed Days)")
+            .description("Full-height dual-calendar monthly grid with crossed passed days and quick add event.")
+            .supportedFamilies([.systemLarge])
+            .contentMarginsDisabled()
+    }
+}
+
 struct DalCalendarPrimaryWidgetBundle: WidgetBundle {
     var body: some Widget {
         DalWidget01_TodayGlass()
@@ -366,6 +377,7 @@ struct DalCalendarExtendedWidgetBundle: WidgetBundle {
         DalWidget18_DualMonthPlanner()
         DalWidget19_TimeBlocking()
         DalWidget20_YearGlanceBoard()
+        DalWidget31_FullMonthlyCrossed()
     }
 }
 

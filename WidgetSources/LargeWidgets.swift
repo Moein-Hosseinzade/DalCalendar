@@ -9,6 +9,24 @@ struct FullDualCalendarMonthlyView: View {
     let entry: DalWidgetEntry
 
     var body: some View {
+        FullDualCalendarMonthlyBody(entry: entry, strikePassedDays: false, showAddEventButton: false)
+    }
+}
+
+struct FullDualCalendarMonthlyCrossedView: View {
+    let entry: DalWidgetEntry
+
+    var body: some View {
+        FullDualCalendarMonthlyBody(entry: entry, strikePassedDays: true, showAddEventButton: true)
+    }
+}
+
+private struct FullDualCalendarMonthlyBody: View {
+    let entry: DalWidgetEntry
+    let strikePassedDays: Bool
+    let showAddEventButton: Bool
+
+    var body: some View {
         WidgetContainerShell(entry: entry, deepLink: .today, padding: 12) { theme in
             let today = entry.today
             let fa = entry.fa
@@ -19,6 +37,17 @@ struct FullDualCalendarMonthlyView: View {
                     HStack {
                         WidgetWeatherPill(weather: entry.snapshot.weather, fa: fa, theme: theme, compact: true)
                         Spacer(minLength: 0)
+                        if showAddEventButton {
+                            Link(destination: WidgetDeepLink.newItem(.event, today).url) {
+                                Image(systemName: "plus")
+                                    .font(.system(size: 13.5, weight: .semibold))
+                                    .foregroundStyle(theme.accentBar)
+                                    .padding(.horizontal, 4)
+                                    .padding(.vertical, 2)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
                     Text(fa
                          ? "امروز: \(WidgetDateHelper.fullHeaderDate(today, kind: primary, fa: true))"
@@ -56,7 +85,8 @@ struct FullDualCalendarMonthlyView: View {
                             theme: theme,
                             compact: false,
                             expanded: true,
-                            showTodayCircle: false
+                            showTodayCircle: false,
+                            strikePassedDays: strikePassedDays
                         )
                         .padding(.bottom, 4)
                         .frame(maxHeight: .infinity)

@@ -671,6 +671,7 @@ struct WidgetMonthGridView: View {
     var dense: Bool = false
     var expanded: Bool = false
     var showTodayCircle: Bool = false
+    var strikePassedDays: Bool = false
 
     private var primary: Calendar.Identifier { snapshot.primaryCalendar }
     private var secondary: Calendar.Identifier { primary == .persian ? .gregorian : .persian }
@@ -769,6 +770,14 @@ struct WidgetMonthGridView: View {
                                                 : AnyShapeStyle(.primary)
                                         )
                                         .lineLimit(1)
+                                        .overlay {
+                                            if strikePassedDays && inMonth && day < today {
+                                                PassedDayStrikeShape()
+                                                    .stroke(theme.accentBar, style: StrokeStyle(lineWidth: 2.0, lineCap: .round, lineJoin: .round))
+                                                    .padding(.horizontal, -3)
+                                                    .padding(.vertical, 1)
+                                            }
+                                        }
                                     if showSecondary {
                                         Text(sText)
                                             .font(WidgetFont.regular(secondarySize))
@@ -801,6 +810,18 @@ struct WidgetMonthGridView: View {
             }
         }
         .environment(\.layoutDirection, .leftToRight)
+    }
+}
+
+private struct PassedDayStrikeShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let start = CGPoint(x: rect.minX + rect.width * 0.05, y: rect.maxY - rect.height * 0.14)
+        let end = CGPoint(x: rect.maxX - rect.width * 0.05, y: rect.minY + rect.height * 0.16)
+        let control = CGPoint(x: rect.midX - rect.width * 0.08, y: rect.midY - rect.height * 0.12)
+        path.move(to: start)
+        path.addQuadCurve(to: end, control: control)
+        return path
     }
 }
 
