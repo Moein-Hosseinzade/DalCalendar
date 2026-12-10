@@ -2,6 +2,23 @@
 
 ---
 
+## 1.10.5 (build 78) — 2026-12-10
+
+### Added
+
+- No additions.
+
+### Modified
+
+- **Live Clock Widgets (`#13`, `#15`, `#19`) Minute-Accurate Updates (`WidgetTimeline.swift`, `DalCalendarWidgetBundle.swift`, `WidgetRenderChecks.swift`)**:
+  - Updated **Widget #13 (`13. Weather & Dual-Time Tile`)**, **Widget #15 (`15. World Clocks & Dual Date`)**, and **Widget #19 (`19. Daily Time-Blocking`)** from 15-minute timeline steps to 1-minute timeline ticks (`maxPeriodicEntries: 60`), preventing city and local digital clocks (e.g., Toronto `08:55` stuck on `08:45`) from lagging up to 15 minutes behind real time.
+
+### Removed
+
+- No removals.
+
+---
+
 ## 1.10.4 (build 77) — 2026-12-10
 
 ### Added

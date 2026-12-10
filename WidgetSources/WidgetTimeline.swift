@@ -223,9 +223,11 @@ enum DalWidgetTimelineBuilder {
 
 struct DalWidgetProvider: TimelineProvider {
     let periodicMinutes: Int?
+    let maxPeriodicEntries: Int
 
-    init(periodicMinutes: Int? = nil) {
+    init(periodicMinutes: Int? = nil, maxPeriodicEntries: Int = 24) {
         self.periodicMinutes = periodicMinutes
+        self.maxPeriodicEntries = maxPeriodicEntries
     }
 
     func placeholder(in context: Context) -> DalWidgetEntry {
@@ -241,7 +243,7 @@ struct DalWidgetProvider: TimelineProvider {
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<DalWidgetEntry>) -> Void) {
-        completion(DalWidgetTimelineBuilder.build(periodicMinutes: periodicMinutes))
+        completion(DalWidgetTimelineBuilder.build(periodicMinutes: periodicMinutes, maxPeriodicEntries: maxPeriodicEntries))
     }
 }
 
@@ -260,7 +262,7 @@ struct DualTimeWidgetProvider: AppIntentTimelineProvider {
 
     func timeline(for configuration: DualTimeWidgetConfigurationIntent, in context: Context) async -> Timeline<DalWidgetEntry> {
         let city = WidgetWorldCityCatalog.city(for: configuration.city) ?? .tehran
-        return DalWidgetTimelineBuilder.build(periodicMinutes: 15, dualTimeCity: city)
+        return DalWidgetTimelineBuilder.build(periodicMinutes: 1, maxPeriodicEntries: 60, dualTimeCity: city)
     }
 }
 
@@ -287,7 +289,7 @@ struct WorldClocksWidgetProvider: AppIntentTimelineProvider {
             WidgetWorldCityCatalog.city(for: configuration.city2) ?? .london,
             WidgetWorldCityCatalog.city(for: configuration.city3) ?? .toronto
         ]
-        return DalWidgetTimelineBuilder.build(periodicMinutes: 15, worldClockCities: cities)
+        return DalWidgetTimelineBuilder.build(periodicMinutes: 1, maxPeriodicEntries: 60, worldClockCities: cities)
     }
 }
 

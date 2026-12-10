@@ -198,6 +198,22 @@ struct WidgetRenderChecks {
             guard renderer.cgImage != nil else { fatalError("Gregorian widget \(name) failed to render") }
         }
 
+        // Verify minute-level timeline cadence for live clock widgets (#13, #15, #19, #24)
+        let torontoZone = WidgetSavedCity.toronto.timeZone
+        let sampleClockNow = CivilDay.calendar(.gregorian, torontoZone)
+            .date(from: DateComponents(year: 2026, month: 12, day: 10, hour: 8, minute: 55, second: 18))!
+        let clockTimeline = DalWidgetTimelineBuilder.build(
+            now: sampleClockNow,
+            periodicMinutes: 1,
+            maxPeriodicEntries: 60,
+            worldClockCities: WidgetSavedCity.defaultWorldClocks
+        )
+        precondition(clockTimeline.entries.count >= 60, "Minute timeline should pre-populate 60 minute entries")
+        precondition(WidgetDateHelper.clockString(clockTimeline.entries[0].date, zone: torontoZone, fa: false) == "08:55",
+                     "Initial entry should show exact minute 08:55")
+        precondition(WidgetDateHelper.clockString(clockTimeline.entries[1].date, zone: torontoZone, fa: false) == "08:56",
+                     "Second entry should advance cleanly to 08:56")
+
         print("WidgetRenderChecks passed (all 30 widgets rendered cleanly in FA & EN with long titles)")
     }
 }

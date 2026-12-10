@@ -208,7 +208,7 @@ struct DalWidget18_DualMonthPlanner: Widget {
 struct DalWidget19_TimeBlocking: Widget {
     let kind = "DalCalendarWidget19_TimeBlocking"
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: kind, provider: DalWidgetProvider(periodicMinutes: 15)) { DailyTimeBlockingView(entry: $0) }
+        StaticConfiguration(kind: kind, provider: DalWidgetProvider(periodicMinutes: 1, maxPeriodicEntries: 60)) { DailyTimeBlockingView(entry: $0) }
             .configurationDisplayName("19. Daily Time-Blocking")
             .description("Visual hourly event blocks with live time line and bottom tasks.")
             .supportedFamilies([.systemLarge])
