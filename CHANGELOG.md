@@ -2,6 +2,23 @@
 
 ---
 
+## 1.11.2 (build 81) — 2026-12-10
+
+### Added
+
+- No additions.
+
+### Modified
+
+- **Persian Update Download Size BiDi Ordering (`SparkleUserDriver.swift`, `AgendaChecks.swift`)**:
+  - Wrapped Persian-localized byte counts (`UpdateReleaseNotesParser.formatBytes`) in Unicode Left-to-Right Isolate (`U+2066`…`U+2069`) characters so `"۹۷ KB از ۲۱۲ KB"` renders in proper right-to-left reading order (`۹۷ KB` on the right, `۲۱۲ KB` on the left) instead of reversing visually.
+
+### Removed
+
+- No removals.
+
+---
+
 ## 1.11.1 (build 80) — 2026-12-10
 
 ### Added

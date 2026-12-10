@@ -194,7 +194,8 @@ enum UpdateReleaseNotesParser {
         let formatted = formatter.string(fromByteCount: Int64(bytes))
         guard persian else { return formatted }
         let numbers = Array("۰۱۲۳۴۵۶۷۸۹")
-        return String(formatted.map { $0.wholeNumberValue.map { numbers[$0] } ?? $0 })
+        let localized = String(formatted.map { $0.wholeNumberValue.map { numbers[$0] } ?? $0 })
+        return "\u{2066}\(localized)\u{2069}"
     }
 }
 

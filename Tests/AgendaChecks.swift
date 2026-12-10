@@ -215,7 +215,8 @@ import Foundation
         precondition(normalizedNotes.contains("- Faster startup"))
         let plainNotes = "## Added\n- Binary delta updates"
         precondition(UpdateReleaseNotesParser.normalize(plainNotes) == plainNotes)
-        precondition(UpdateReleaseNotesParser.formatBytes(1_048_576,persian:true).contains("۱"))
+        let faBytes = UpdateReleaseNotesParser.formatBytes(1_048_576,persian:true)
+        precondition(faBytes.contains("۱") && faBytes.hasPrefix("\u{2066}") && faBytes.hasSuffix("\u{2069}"))
         precondition(FastTimeInput.hourRows(afternoon:false) == [[0,1,2,3,4,5],[6,7,8,9,10,11]])
         precondition(FastTimeInput.hourRows(afternoon:true) == [[12,13,14,15,16,17],[18,19,20,21,22,23]])
         precondition(FastTimeInput.parseHour("00") == 0 && FastTimeInput.parseHour("23") == 23)
