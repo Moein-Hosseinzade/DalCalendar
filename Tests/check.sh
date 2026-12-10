@@ -5,6 +5,22 @@ export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Develope
 plugins="$DEVELOPER_DIR/Platforms/MacOSX.platform/Developer/usr/lib/swift/host/plugins"
 mkdir -p build/module-cache
 compiler=(xcrun swiftc -module-cache-path build/module-cache -plugin-path "$plugins")
+
+run_widget_render_checks() {
+    local -a widget_views
+    widget_views=(WidgetSources/*.swift)
+    widget_views=("${(@)widget_views:#WidgetSources/DalCalendarWidgetBundle.swift}")
+    "$compiler[@]" -D DAL_WIDGET_EXTENSION -framework WidgetKit -framework SwiftUI -framework AppIntents \
+        Sources/CalendarModel.swift Sources/ObservancesData.swift Sources/CountdownColor.swift Sources/WidgetSnapshot.swift \
+        "$widget_views[@]" Tests/WidgetRenderChecks.swift -o build/WidgetRenderChecks
+    build/WidgetRenderChecks "$@"
+}
+
+if [[ "${1:-}" == --widget-31-only ]]; then
+    run_widget_render_checks --widget-31-only
+    exit
+fi
+
 sources=(Sources/*.swift)
 sources=("${(@)sources:#Sources/App.swift}")
 "$compiler[@]" Sources/CalendarModel.swift Sources/ObservancesData.swift Tests/CalendarChecks.swift -o build/CalendarChecks
@@ -17,9 +33,4 @@ for check in AgendaChecks CheckpointRender PopupPlacementChecks DalCalendarCheck
         "build/$check"
     fi
 done
-widget_views=(WidgetSources/*.swift)
-widget_views=("${(@)widget_views:#WidgetSources/DalCalendarWidgetBundle.swift}")
-"$compiler[@]" -D DAL_WIDGET_EXTENSION -framework WidgetKit -framework SwiftUI -framework AppIntents \
-    Sources/CalendarModel.swift Sources/ObservancesData.swift Sources/CountdownColor.swift Sources/WidgetSnapshot.swift \
-    "$widget_views[@]" Tests/WidgetRenderChecks.swift -o build/WidgetRenderChecks
-build/WidgetRenderChecks
+run_widget_render_checks

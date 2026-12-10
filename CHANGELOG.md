@@ -2,6 +2,23 @@
 
 ---
 
+## 1.12.1 (build 83) — 2026-12-10
+
+### Added
+
+- No additions.
+
+### Modified
+
+- Grouped the macOS widget gallery by size in this order: Small, Medium, Large, and Extra Large.
+- Removed the numeric prefix from the **Full Month (Crossed Days)** gallery title.
+
+### Removed
+
+- No removals.
+
+---
+
 ## 1.12.0 (build 82) — 2026-12-10
 
 ### Added

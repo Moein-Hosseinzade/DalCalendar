@@ -7,6 +7,7 @@ import WidgetKit
 @MainActor
 struct WidgetRenderChecks {
     static func main() {
+        let crossedMonthOnly = CommandLine.arguments.contains("--widget-31-only")
         let today = CivilDay(2026, 12, 1)
         let zone = TimeZone(identifier: "Asia/Tehran")!
         let cal = CivilDay.calendar(.gregorian, zone)
@@ -97,6 +98,9 @@ struct WidgetRenderChecks {
             )
             let entry = DalWidgetEntry(date: now, snapshot: snap, uiState: WidgetUIState(dayISO: today.iso, monthOffset: 0, agendaPage: 0))
 
+            checkCrossedMonthWidget(entry)
+            if crossedMonthOnly { continue }
+
             let specs: [(String, CGSize, AnyView)] = [
                 ("01", CGSize(width: 164, height: 164), AnyView(TodayGlassTileView(entry: entry))),
                 ("02", CGSize(width: 164, height: 164), AnyView(NowruzCountdownRingView(entry: entry))),
@@ -142,6 +146,10 @@ struct WidgetRenderChecks {
                 precondition(cg.width == Int(size.width) && cg.height == Int(size.height),
                              "Widget \(name) (fa=\(fa)) rendered \(cg.width)x\(cg.height), expected \(Int(size.width))x\(Int(size.height))")
             }
+        }
+        if crossedMonthOnly {
+            print("Widget #31 checks passed in English/Gregorian and Persian/Solar Hijri.")
+            return
         }
         // Verify Gregorian & Persian season / milestone behavior for Widgets #16 and #26
         let dec10 = CivilDay(2026, 12, 10)
@@ -214,6 +222,51 @@ struct WidgetRenderChecks {
         precondition(WidgetDateHelper.clockString(clockTimeline.entries[1].date, zone: torontoZone, fa: false) == "08:56",
                      "Second entry should advance cleanly to 08:56")
 
-        print("WidgetRenderChecks passed (all 30 widgets rendered cleanly in FA & EN with long titles)")
+        print("WidgetRenderChecks passed (all 31 widgets rendered in FA & EN)")
+    }
+
+    static func checkCrossedMonthWidget(_ sample: DalWidgetEntry) {
+        let monthStart = sample.today.monthStart(sample.primary)
+        let size = 344
+        let header = CGRect(x: 0, y: 0, width: size, height: 44)
+        let grid = CGRect(x: 0, y: 100, width: size, height: size - 100)
+
+        func render(_ view: some View) -> CGImage {
+            let renderer = ImageRenderer(content: view
+                .frame(width: CGFloat(size), height: CGFloat(size))
+                .clipped()
+                .environment(\.colorScheme, .light))
+            renderer.scale = 1
+            guard let image = renderer.cgImage, image.width == size, image.height == size else {
+                fatalError("Expected a \(size)×\(size) large widget render, fa=\(sample.fa)")
+            }
+            return image
+        }
+
+        func pixels(_ image: CGImage, in rect: CGRect) -> Data {
+            guard let cropped = image.cropping(to: rect),
+                  let data = NSBitmapImageRep(cgImage: cropped).representation(using: .png, properties: [:]) else {
+                fatalError("Could not read widget render region \(rect)")
+            }
+            return data
+        }
+
+        for day in [monthStart, monthStart.adding(14)] {
+            let entry = DalWidgetEntry(
+                date: day.noon,
+                snapshot: sample.snapshot,
+                uiState: WidgetUIState(dayISO: day.iso, monthOffset: 0, agendaPage: 0)
+            )
+            let standard = render(FullDualCalendarMonthlyView(entry: entry))
+            let crossed = render(FullDualCalendarMonthlyCrossedView(entry: entry))
+            precondition(pixels(crossed, in: header) != pixels(standard, in: header),
+                         "Widget #31 should render the extra header control on \(day.iso), fa=\(entry.fa)")
+            let gridMatches = pixels(crossed, in: grid) == pixels(standard, in: grid)
+            if day == monthStart {
+                precondition(gridMatches, "Widget #31 should show no crosses on the first day, fa=\(entry.fa)")
+            } else {
+                precondition(!gridMatches, "Widget #31 should cross passed days by mid-month, fa=\(entry.fa)")
+            }
+        }
     }
 }

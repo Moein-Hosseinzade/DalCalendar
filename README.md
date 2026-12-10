@@ -8,7 +8,7 @@ See what’s on today, plan a recurring task, or convert a date without opening 
 
 *Product mockup based on the DalCalendar interface.*
 
-**Version 1.12.0 · build 82**
+**Version 1.12.1 · build 83**
 
 Requires **macOS 27 or later** on an **Apple silicon Mac**.
 
@@ -65,7 +65,7 @@ Go to **Settings → General** and **Settings → Calendars**. The menu-bar prev
 
 ## Desktop & Notification Center widgets
 
-DalCalendar includes **30 native macOS widgets** across **Small**, **Medium**, **Large**, and **Extra Large** sizes for your desktop and Notification Center. Right-click your Mac’s desktop (or open Notification Center), choose **Edit Widgets…**, and search for **DalCalendar**.
+DalCalendar includes **31 native macOS widgets** across **Small**, **Medium**, **Large**, and **Extra Large** sizes for your desktop and Notification Center. Right-click your Mac’s desktop (or open Notification Center), choose **Edit Widgets…**, and search for **DalCalendar**.
 
 ### Included widgets
 
@@ -73,7 +73,7 @@ DalCalendar includes **30 native macOS widgets** across **Small**, **Medium**, *
 | --- | --- |
 | **Small (16)** | **1. Today Glass Tile** (dual date, event/task counts, borderless header weather) · **2. Nowruz Countdown Ring** (circular year-progress gauge) · **3. Dual-Date Flip + Weather** (stacked Persian/Gregorian cards with weather & timezone) · **11. Tear-Off Calendar Poster** (classic Iranian desk calendar with centered day typography and optional weather strip) · **12. Focused Task Checklist** (interactive task checklist + quick add) · **13. Weather & Dual-Time Tile** (live weather + local time + configurable city clock) · **21. Mini Month Grid** (compact 7-column month grid) · **22. Next Event** (upcoming event spotlight + countdown) · **23. Holiday Countdown** (days until next holiday) · **24. Analog Clock** (configurable 233-city analog + digital dial) · **25. Quick Launchpad** (2×2 instant deep-link buttons) · **26. Seasons Wheel** (4-season Solar Hijri progress ring) · **27. Tri-Calendar** (Solar Hijri, Gregorian, and Islamic Hijri) · **28. Overdue Radar** (compact checkable overdue task list) · **29. Year Matrix** (12-month progress matrix) · **30. Weather & Day** (live weather + dual date) |
 | **Medium (8)** | **4. Today + Live Agenda Split** (dual date + sorted events & checkable tasks) · **5. Compact Month Mini-Grid** (interactive month navigation, click today to return, Nowruz bar) · **6. Up Next & Nowruz Strip** (countdown bar, next timed event, top task) · **7. Holidays & Observances** (upcoming Iranian solar/lunar & regional dates) · **14. 7-Day Week Strip + Agenda** (week overview with dots + today’s agenda) · **15. World Clocks & Dual Date** (3 configurable world city clocks with live time difference) · **16. Seasons & Milestones** (4-season Solar/Gregorian progress + upcoming milestone countdowns) · **17. Quick Actions & Overdue** (2×2 launcher + overdue task triage) |
-| **Large (4)** | **8. Full Dual-Calendar Month** (full-height Persian + Gregorian month grid with weather & Nowruz bar) · **9. Agenda Command Center** (paginated Today, Overdue, and Tomorrow agenda + quick actions) · **18. Dual-Month 60-Day Planner** (current and next months stacked) · **19. Daily Time-Blocking** (hourly timeline with live current-time indicator + tasks) |
+| **Large (5)** | **8. Full Dual-Calendar Month** (full-height Persian + Gregorian month grid with weather & Nowruz bar) · **9. Agenda Command Center** (paginated Today, Overdue, and Tomorrow agenda + quick actions) · **18. Dual-Month 60-Day Planner** (current and next months stacked) · **19. Daily Time-Blocking** (hourly timeline with live current-time indicator + tasks) · **Full Month (Crossed Days)** (dual-calendar month grid that crosses out past days and offers a quick add event button) |
 | **Extra Large (2)** | **10. Panoramic Studio Board** (widescreen interactive month grid with circled today, agenda, weather, tomorrow, and next holiday) · **20. Year-at-a-Glance Board** (12-month Solar Hijri map + paginated daily agenda + upcoming occasions) |
 
 
@@ -83,7 +83,7 @@ DalCalendar includes **30 native macOS widgets** across **Small**, **Medium**, *
 
 - **Direct desktop interaction.** Check off tasks right on the desktop, browse months independently on each calendar widget (**#5** and **#10**), click today’s date on **#5** to jump back to the current month, page through busy agendas independently (**#9** and **#20**), or click quick actions to open DalCalendar directly to **New Event**, **New Task**, **Convert Date**, or a specific day.
 - **Configurable world-clock cities (#13, #15, and #24).** Right-click **13. Weather & Dual-Time Tile**, **15. World Clocks & Dual Date**, or **24. Analog Clock** → **Edit Widget** to search and pick from all **233 built-in bilingual (English & Persian) cities**. Each placed widget saves its own cities independently across macOS restarts.
-- **Customize widget style (`Settings → Widgets`).** Preview changes live across **Month**, **Agenda**, and **Poster** sample widgets and apply them across all 30 widgets:
+- **Customize widget style (`Settings → Widgets`).** Preview changes live across **Month**, **Agenda**, and **Poster** sample widgets and apply them across all 31 widgets:
   - **6 surface presets:** **System Glass**, **Midnight Ink**, **Obsidian**, **Accent Tint**, **Warm Sand**, and **Aurora**.
   - **Appearance & colors:** **Follow Mac / Light / Dark**, custom 20-color widget accent (or automatically match your Countdown color), **Holiday & weekend color** (**Classic Red**, **Soft Coral**, **Warm Gold**, **Match Accent**), and **Inner card contrast** (**Subtle**, **Balanced**, **High Contrast**).
   - **Content & sync:** Independently show or hide **event & task dots**, **secondary calendar dates**, **weather**, and **completed tasks**, plus one-click **Refresh Widgets** and **Reset Widget Style**. Account email addresses from synced calendars are automatically hidden on widgets for privacy.
