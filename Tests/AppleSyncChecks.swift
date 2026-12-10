@@ -254,13 +254,31 @@ private final class MockAppleBackend: AppleStoreBackend {
         await sync.refresh()
         precondition(agenda.externalItems.first(where:{ $0.apple?.identifier == "ev-rec" })?.rule == nil)
 
-        // Custom recurrence detection vs standard interval=1 rules.
+        // Custom recurrence detection vs standard interval=1 rules (including CalDAV/Google redundant BYMONTHDAY/BYDAY).
         let standardRule = LiveEventKitBackend.recurrenceRule(from:RepeatRule(unit:.yearly,zoneID:"UTC",through:today.adding(365)))!
         precondition(!LiveEventKitBackend.hasCustomRecurrence([standardRule]))
         let roundTripped = LiveEventKitBackend.repeatRule(from:[standardRule])
         precondition(roundTripped?.unit == .yearly && roundTripped?.through == today.adding(365))
+
+        let dec10 = CivilDay(2026,12,10).noon
+        let googleMonthly10 = EKRecurrenceRule(
+            recurrenceWith:.monthly, interval:1,
+            daysOfTheWeek:nil, daysOfTheMonth:[10], monthsOfTheYear:nil,
+            weeksOfTheYear:nil, daysOfTheYear:nil, setPositions:nil, end:nil
+        )
+        precondition(!LiveEventKitBackend.hasCustomRecurrence([googleMonthly10], startDate:dec10))
+        let customMonthly10And25 = EKRecurrenceRule(
+            recurrenceWith:.monthly, interval:1,
+            daysOfTheWeek:nil, daysOfTheMonth:[10, 25], monthsOfTheYear:nil,
+            weeksOfTheYear:nil, daysOfTheYear:nil, setPositions:nil, end:nil
+        )
+        precondition(LiveEventKitBackend.hasCustomRecurrence([customMonthly10And25], startDate:dec10))
+        let customDesc = LiveEventKitBackend.customRecurrenceDescriptions([customMonthly10And25])
+        precondition(customDesc?.en.contains("day 10, 25") == true && customDesc?.fa.contains("روز ۱۰، ۲۵") == true)
+
         let biweeklyRule = EKRecurrenceRule(recurrenceWith:.weekly,interval:2,end:nil)
         precondition(LiveEventKitBackend.hasCustomRecurrence([biweeklyRule]))
+        precondition(LiveEventKitBackend.customRecurrenceDescriptions([biweeklyRule])?.en == "Every 2 weeks")
 
         agenda.edit(recOriginal,original:recOriginal,range:.future,delete:true)
         precondition(backend.lastDeleteFuture == true)

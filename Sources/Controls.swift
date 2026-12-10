@@ -316,8 +316,17 @@ struct ItemEditor: View {
             .accessibilityLabel(opt.t("تکرار","Repeat"))
             .disabled(isReadOnlyAppleItem)
             if item.apple?.hasCustomRecurrence == true && !isReadOnlyAppleItem {
-                Text(opt.t("این مورد الگوی تکرار سفارشی دارد؛ با تغییر این بخش، الگوی جدید جایگزین می‌شود.",
-                           "This item has a custom repeat pattern; changing repeat will replace it."))
+                let detail = opt.fa ? item.apple?.customRecurrenceFa : item.apple?.customRecurrenceEn
+                let notice = (detail?.isEmpty == false)
+                    ? opt.t(
+                        "الگوی فعلی: \(detail!) — با تغییر این بخش، الگوی جدید جایگزین می‌شود.",
+                        "Current repeat: \(detail!) — changing repeat will replace it."
+                    )
+                    : opt.t(
+                        "این مورد الگوی تکرار سفارشی دارد؛ با تغییر این بخش، الگوی جدید جایگزین می‌شود.",
+                        "This item has a custom repeat pattern; changing repeat will replace it."
+                    )
+                Text(notice)
                     .font(vaz(11.5))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal:false,vertical:true)

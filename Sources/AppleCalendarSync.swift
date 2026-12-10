@@ -16,6 +16,8 @@ struct AppleLink: Codable, Equatable {
     var colorHex: UInt32?
     var recurring: Bool
     var hasCustomRecurrence: Bool = false
+    var customRecurrenceEn: String? = nil
+    var customRecurrenceFa: String? = nil
 
     var displayName: String {
         let source = sourceTitle.trimmingCharacters(in:.whitespacesAndNewlines)
@@ -322,19 +324,131 @@ final class LiveEventKitBackend: AppleStoreBackend {
         }
     }
 
-    static func hasCustomRecurrence(_ rules: [EKRecurrenceRule]?) -> Bool {
+    static func hasCustomRecurrence(_ rules: [EKRecurrenceRule]?, startDate: Date? = nil) -> Bool {
         guard let rules, !rules.isEmpty else { return false }
         if rules.count > 1 { return true }
         let r = rules[0]
         if r.interval != 1 { return true }
-        if let d = r.daysOfTheWeek, !d.isEmpty { return true }
-        if let d = r.daysOfTheMonth, !d.isEmpty { return true }
-        if let m = r.monthsOfTheYear, !m.isEmpty { return true }
+        if let count = r.recurrenceEnd?.occurrenceCount, count > 0 { return true }
         if let w = r.weeksOfTheYear, !w.isEmpty { return true }
         if let y = r.daysOfTheYear, !y.isEmpty { return true }
         if let p = r.setPositions, !p.isEmpty { return true }
-        if let count = r.recurrenceEnd?.occurrenceCount, count > 0 { return true }
+
+        let comps = startDate.map {
+            Calendar(identifier:.gregorian).dateComponents([.month, .day, .weekday], from:$0)
+        }
+        if let dow = r.daysOfTheWeek, !dow.isEmpty {
+            let matchesStartWeekday = r.frequency == .weekly
+                && dow.count == 1
+                && dow[0].weekNumber == 0
+                && comps?.weekday == dow[0].dayOfTheWeek.rawValue
+            if !matchesStartWeekday { return true }
+        }
+        if let dom = r.daysOfTheMonth, !dom.isEmpty {
+            let matchesStartDay = (r.frequency == .monthly || r.frequency == .yearly)
+                && dom.count == 1
+                && comps?.day == dom[0].intValue
+            if !matchesStartDay { return true }
+        }
+        if let moy = r.monthsOfTheYear, !moy.isEmpty {
+            let matchesStartMonth = r.frequency == .yearly
+                && moy.count == 1
+                && comps?.month == moy[0].intValue
+            if !matchesStartMonth { return true }
+        }
         return false
+    }
+
+    static func customRecurrenceDescriptions(_ rules: [EKRecurrenceRule]?) -> (en: String, fa: String)? {
+        guard let rules, !rules.isEmpty else { return nil }
+        if rules.count > 1 {
+            return ("Combined (\(rules.count) rules)", "الگوی ترکیبی (\(digits(rules.count)) شرط)")
+        }
+        let r = rules[0]
+        let interval = max(1, r.interval)
+        let cadenceEn: String
+        let cadenceFa: String
+        switch r.frequency {
+        case .daily:
+            cadenceEn = interval == 1 ? "Every day" : "Every \(interval) days"
+            cadenceFa = interval == 1 ? "هر روز" : "هر \(digits(interval)) روز"
+        case .weekly:
+            cadenceEn = interval == 1 ? "Every week" : "Every \(interval) weeks"
+            cadenceFa = interval == 1 ? "هر هفته" : "هر \(digits(interval)) هفته"
+        case .monthly:
+            cadenceEn = interval == 1 ? "Every month" : "Every \(interval) months"
+            cadenceFa = interval == 1 ? "هر ماه" : "هر \(digits(interval)) ماه"
+        case .yearly:
+            cadenceEn = interval == 1 ? "Every year" : "Every \(interval) years"
+            cadenceFa = interval == 1 ? "هر سال" : "هر \(digits(interval)) سال"
+        @unknown default:
+            cadenceEn = "Custom schedule"
+            cadenceFa = "الگوی سفارشی"
+        }
+
+        var partsEn = [cadenceEn]
+        var partsFa = [cadenceFa]
+
+        if let dow = r.daysOfTheWeek, !dow.isEmpty {
+            let dayNamesEn = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+            let dayNamesFa = ["یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه", "شنبه"]
+            let ordEn: (Int) -> String = { w in
+                switch w {
+                case -1: "last "
+                case 1: "1st "
+                case 2: "2nd "
+                case 3: "3rd "
+                case let n where n > 3: "\(n)th "
+                default: ""
+                }
+            }
+            let ordFa: (Int) -> String = { w in
+                switch w {
+                case -1: "آخرین "
+                case 1: "اولین "
+                case 2: "دومین "
+                case 3: "سومین "
+                case 4: "چهارمین "
+                case 5: "پنجمین "
+                default: ""
+                }
+            }
+            let itemsEn = dow.compactMap { d -> String? in
+                let idx = d.dayOfTheWeek.rawValue - 1
+                guard dayNamesEn.indices.contains(idx) else { return nil }
+                return ordEn(d.weekNumber) + dayNamesEn[idx]
+            }
+            let itemsFa = dow.compactMap { d -> String? in
+                let idx = d.dayOfTheWeek.rawValue - 1
+                guard dayNamesFa.indices.contains(idx) else { return nil }
+                return ordFa(d.weekNumber) + dayNamesFa[idx]
+            }
+            if !itemsEn.isEmpty { partsEn.append("on \(itemsEn.joined(separator: ", "))") }
+            if !itemsFa.isEmpty { partsFa.append(itemsFa.joined(separator: "، ")) }
+        }
+
+        if let dom = r.daysOfTheMonth, !dom.isEmpty {
+            let listEn = dom.map { $0.intValue == -1 ? "last day" : "\($0.intValue)" }
+            let listFa = dom.map { $0.intValue == -1 ? "آخرین روز" : digits($0.intValue) }
+            partsEn.append("day \(listEn.joined(separator: ", "))")
+            partsFa.append("روز \(listFa.joined(separator: "، "))")
+        }
+
+        if let moy = r.monthsOfTheYear, !moy.isEmpty {
+            let enM = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]
+            let faM = ["ژانویه","فوریه","مارس","آوریل","مه","ژوئن","ژوئیه","اوت","سپتامبر","اکتبر","نوامبر","دسامبر"]
+            let listEn = moy.compactMap { m -> String? in enM.indices.contains(m.intValue - 1) ? enM[m.intValue - 1] : nil }
+            let listFa = moy.compactMap { m -> String? in faM.indices.contains(m.intValue - 1) ? faM[m.intValue - 1] : nil }
+            if !listEn.isEmpty { partsEn.append("in \(listEn.joined(separator: ", "))") }
+            if !listFa.isEmpty { partsFa.append("در \(listFa.joined(separator: "، "))") }
+        }
+
+        if let count = r.recurrenceEnd?.occurrenceCount, count > 0 {
+            partsEn.append("\(count) times")
+            partsFa.append("\(digits(count)) بار")
+        }
+
+        return (partsEn.joined(separator: ", "), partsFa.joined(separator: " · "))
     }
 
     static func repeatRule(from rules: [EKRecurrenceRule]?) -> RepeatRule? {
@@ -399,6 +513,8 @@ final class LiveEventKitBackend: AppleStoreBackend {
             span = nil
         }
         let identifier = event.eventIdentifier ?? UUID().uuidString
+        let isCustom = hasCustomRecurrence(event.recurrenceRules, startDate: event.startDate)
+        let customDesc = isCustom ? customRecurrenceDescriptions(event.recurrenceRules) : nil
         let link = AppleLink(
             kind: .event,
             identifier: identifier,
@@ -411,7 +527,9 @@ final class LiveEventKitBackend: AppleStoreBackend {
             span: span,
             colorHex: cal.flatMap { hexColor($0.cgColor) },
             recurring: event.hasRecurrenceRules,
-            hasCustomRecurrence: hasCustomRecurrence(event.recurrenceRules)
+            hasCustomRecurrence: isCustom,
+            customRecurrenceEn: customDesc?.en,
+            customRecurrenceFa: customDesc?.fa
         )
         let stableKey = "event|" + identifier + "|" + String(Int(event.startDate.timeIntervalSinceReferenceDate))
         return AgendaItem(
@@ -434,6 +552,9 @@ final class LiveEventKitBackend: AppleStoreBackend {
         let civil = CivilDay(year, month, day)
         let cal = reminder.calendar
         let identifier = reminder.calendarItemIdentifier
+        let dueDate = Calendar(identifier:.gregorian).date(from:due)
+        let isCustom = hasCustomRecurrence(reminder.recurrenceRules, startDate: dueDate)
+        let customDesc = isCustom ? customRecurrenceDescriptions(reminder.recurrenceRules) : nil
         let link = AppleLink(
             kind: .task,
             identifier: identifier,
@@ -446,7 +567,9 @@ final class LiveEventKitBackend: AppleStoreBackend {
             span: nil,
             colorHex: cal.flatMap { hexColor($0.cgColor) },
             recurring: reminder.hasRecurrenceRules,
-            hasCustomRecurrence: hasCustomRecurrence(reminder.recurrenceRules)
+            hasCustomRecurrence: isCustom,
+            customRecurrenceEn: customDesc?.en,
+            customRecurrenceFa: customDesc?.fa
         )
         return AgendaItem(
             id: deterministicUUID("reminder|" + identifier),

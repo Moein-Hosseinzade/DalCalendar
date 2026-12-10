@@ -2,6 +2,24 @@
 
 ---
 
+## 1.11.1 (build 80) — 2026-12-10
+
+### Added
+
+- **Readable Custom Repeat Summary Note (`AppleCalendarSync.swift`, `Controls.swift`)**:
+  - Added bilingual (`customRecurrenceEn` / `customRecurrenceFa`) descriptions of complex EventKit recurrence rules (intervals, weekdays/ordinals, month days, months, and occurrence counts) inside the event/task editor note below the Repeat bar.
+
+### Modified
+
+- **False-Positive Custom Repeat Detection for Standard Google/Apple Events (`AppleCalendarSync.swift`, `AppleSyncChecks.swift`)**:
+  - Updated `LiveEventKitBackend.hasCustomRecurrence(_:startDate:)` so redundant single-date `BYMONTHDAY`, `BYDAY`, and `BYMONTH` fields written by Google Calendar / CalDAV for standard `Monthly`, `Weekly`, and `Yearly` repeats are recognized as standard repeats instead of flagging a custom pattern.
+
+### Removed
+
+- No removals.
+
+---
+
 ## 1.11.0 (build 79) — 2026-12-10
 
 ### Added
