@@ -654,8 +654,20 @@ struct PersianSeasonsMilestonesView: View {
         WidgetContainerShell(entry: entry, deepLink: .today, padding: 12) { theme in
             let today = entry.today
             let fa = entry.fa
-            let season = WidgetDateHelper.solarSeason(for: today, fa: fa)
-            let milestones = WidgetDateHelper.nextSolarMilestones(from: today, fa: fa)
+            let primary = entry.primary
+            let showSecondary = entry.snapshot.secondary && entry.snapshot.style.showSecondaryDates
+            let season = WidgetDateHelper.season(for: today, primary: primary, fa: fa)
+            let milestones = WidgetDateHelper.nextMilestones(
+                from: today,
+                primary: primary,
+                regions: entry.snapshot.regionSet,
+                showSecondary: showSecondary,
+                fa: fa
+            )
+            let headerText = fa
+                ? "\(season.currentName) \(digits(season.yearNumber)) · روز \(digits(season.dayInSeason)) از \(digits(season.seasonLength))"
+                : "\(season.currentName) \(season.yearNumber) · Day \(season.dayInSeason)/\(season.seasonLength)"
+            let yearPercentText = fa ? "\(digits(season.yearPercent))٪ سال" : "\(season.yearPercent)% Year"
 
             VStack(spacing: 8) {
                 HStack(spacing: 6) {
@@ -663,14 +675,12 @@ struct PersianSeasonsMilestonesView: View {
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(theme.accent)
                         .widgetAccentable()
-                    Text(fa
-                         ? "\(season.currentName) \(digits(season.yearNumber)) · روز \(digits(season.dayInSeason)) از \(digits(season.seasonLength))"
-                         : "\(season.currentName) \(season.yearNumber) · Day \(season.dayInSeason)/\(season.seasonLength)")
+                    Text(verbatim: headerText)
                         .font(WidgetFont.bold(11.5))
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-                    Text(fa ? "\(digits(season.yearPercent))٪ سال" : "\(season.yearPercent)% Year")
+                    Text(verbatim: yearPercentText)
                         .font(WidgetFont.bold(10))
                         .monospacedDigit()
                         .foregroundStyle(theme.accent)

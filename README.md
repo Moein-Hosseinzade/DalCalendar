@@ -8,7 +8,7 @@ See what’s on today, plan a recurring task, or convert a date without opening 
 
 *Product mockup based on the DalCalendar interface.*
 
-**Version 1.10.3 · build 76**
+**Version 1.10.4 · build 77**
 
 Requires **macOS 27 or later** on an **Apple silicon Mac**.
 
@@ -72,7 +72,7 @@ DalCalendar includes **30 native macOS widgets** across **Small**, **Medium**, *
 | Size | Widgets |
 | --- | --- |
 | **Small (16)** | **1. Today Glass Tile** (dual date, event/task counts, borderless header weather) · **2. Nowruz Countdown Ring** (circular year-progress gauge) · **3. Dual-Date Flip + Weather** (stacked Persian/Gregorian cards with weather & timezone) · **11. Tear-Off Calendar Poster** (classic Iranian desk calendar with centered day typography and optional weather strip) · **12. Focused Task Checklist** (interactive task checklist + quick add) · **13. Weather & Dual-Time Tile** (live weather + local time + configurable city clock) · **21. Mini Month Grid** (compact 7-column month grid) · **22. Next Event** (upcoming event spotlight + countdown) · **23. Holiday Countdown** (days until next holiday) · **24. Analog Clock** (configurable 233-city analog + digital dial) · **25. Quick Launchpad** (2×2 instant deep-link buttons) · **26. Seasons Wheel** (4-season Solar Hijri progress ring) · **27. Tri-Calendar** (Solar Hijri, Gregorian, and Islamic Hijri) · **28. Overdue Radar** (compact checkable overdue task list) · **29. Year Matrix** (12-month progress matrix) · **30. Weather & Day** (live weather + dual date) |
-| **Medium (8)** | **4. Today + Live Agenda Split** (dual date + sorted events & checkable tasks) · **5. Compact Month Mini-Grid** (interactive month navigation, click today to return, Nowruz bar) · **6. Up Next & Nowruz Strip** (countdown bar, next timed event, top task) · **7. Holidays & Observances** (upcoming Iranian solar/lunar & regional dates) · **14. 7-Day Week Strip + Agenda** (week overview with dots + today’s agenda) · **15. World Clocks & Dual Date** (3 configurable world city clocks with live time difference) · **16. Seasons & Solar Milestones** (4-season Solar Hijri progress + Yalda/Nowruz countdowns) · **17. Quick Actions & Overdue** (2×2 launcher + overdue task triage) |
+| **Medium (8)** | **4. Today + Live Agenda Split** (dual date + sorted events & checkable tasks) · **5. Compact Month Mini-Grid** (interactive month navigation, click today to return, Nowruz bar) · **6. Up Next & Nowruz Strip** (countdown bar, next timed event, top task) · **7. Holidays & Observances** (upcoming Iranian solar/lunar & regional dates) · **14. 7-Day Week Strip + Agenda** (week overview with dots + today’s agenda) · **15. World Clocks & Dual Date** (3 configurable world city clocks with live time difference) · **16. Seasons & Milestones** (4-season Solar/Gregorian progress + upcoming milestone countdowns) · **17. Quick Actions & Overdue** (2×2 launcher + overdue task triage) |
 | **Large (4)** | **8. Full Dual-Calendar Month** (full-height Persian + Gregorian month grid with weather & Nowruz bar) · **9. Agenda Command Center** (paginated Today, Overdue, and Tomorrow agenda + quick actions) · **18. Dual-Month 60-Day Planner** (current and next months stacked) · **19. Daily Time-Blocking** (hourly timeline with live current-time indicator + tasks) |
 | **Extra Large (2)** | **10. Panoramic Studio Board** (widescreen interactive month grid with circled today, agenda, weather, tomorrow, and next holiday) · **20. Year-at-a-Glance Board** (12-month Solar Hijri map + paginated daily agenda + upcoming occasions) |
 

@@ -499,7 +499,7 @@ struct SeasonsWheelSmallView: View {
         WidgetContainerShell(entry: entry, deepLink: .today, padding: 13) { theme in
             let today = entry.today
             let fa = entry.fa
-            let season = WidgetDateHelper.solarSeason(for: today, fa: fa)
+            let season = WidgetDateHelper.season(for: today, primary: entry.primary, fa: fa)
             let activeIdx = season.segments.firstIndex(where: \.active) ?? 0
             let seasonColors: [Color] = [
                 SmallExtraPalette.emerald(theme),

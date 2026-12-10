@@ -143,6 +143,61 @@ struct WidgetRenderChecks {
                              "Widget \(name) (fa=\(fa)) rendered \(cg.width)x\(cg.height), expected \(Int(size.width))x\(Int(size.height))")
             }
         }
+        // Verify Gregorian & Persian season / milestone behavior for Widgets #16 and #26
+        let dec10 = CivilDay(2026, 12, 10)
+        let gregDec = WidgetDateHelper.season(for: dec10, primary: .gregorian, fa: false)
+        precondition(gregDec.currentName == "Autumn" && gregDec.yearNumber == 2026
+                     && gregDec.dayInSeason == 80 && gregDec.seasonLength == 90
+                     && gregDec.yearPercent == 94,
+                     "Gregorian Dec 10 season mismatch: \(gregDec)")
+        let gregMilestones = WidgetDateHelper.nextMilestones(from: dec10, primary: .gregorian, regions: [], showSecondary: true, fa: false)
+        precondition(gregMilestones.count == 2
+                     && gregMilestones[0].title == "Winter Solstice" && gregMilestones[0].daysAway == 11
+                     && gregMilestones[1].title == "Christmas Day" && gregMilestones[1].daysAway == 15
+                     && gregMilestones[0].dateLabel.hasPrefix("Dec 21 · "),
+                     "Gregorian milestones mismatch: \(gregMilestones)")
+        let gregNoSec = WidgetDateHelper.nextMilestones(from: dec10, primary: .gregorian, regions: [], showSecondary: false, fa: false)
+        precondition(gregNoSec.first?.dateLabel == "Dec 21", "Secondary date should be omitted when showSecondary=false")
+        let jan15 = CivilDay(2026, 1, 15)
+        let gregJan = WidgetDateHelper.season(for: jan15, primary: .gregorian, fa: false)
+        precondition(gregJan.currentName == "Winter" && gregJan.segments[0].fraction == 0 && gregJan.segments[3].active,
+                     "Gregorian Jan 15 season segments mismatch: \(gregJan)")
+        let gregSnap = WidgetSnapshot(
+            version: 1,
+            generatedAt: now,
+            fa: false,
+            persianPrimary: false,
+            secondary: true,
+            timeZoneID: "Asia/Tehran",
+            countdownColor: .cobalt,
+            darkCountdownCard: false,
+            darkMonthGrid: false,
+            showOccasionNames: true,
+            showReligious: true,
+            showCultural: true,
+            showProfessions: true,
+            showInternational: true,
+            regions: ["US"],
+            weatherEnabled: false,
+            weather: nil,
+            items: [],
+            overdue: []
+        )
+        let gregEntry = DalWidgetEntry(
+            date: now,
+            snapshot: gregSnap,
+            uiState: WidgetUIState(dayISO: dec10.iso, monthOffset: 0, agendaPage: 0)
+        )
+        for (name, view) in [
+            ("16-greg", AnyView(PersianSeasonsMilestonesView(entry: gregEntry))),
+            ("26-greg", AnyView(SeasonsWheelSmallView(entry: gregEntry)))
+        ] {
+            let size = name == "16-greg" ? CGSize(width: 344, height: 164) : CGSize(width: 164, height: 164)
+            let renderer = ImageRenderer(content: view.frame(width: size.width, height: size.height).clipped())
+            renderer.scale = 1.0
+            guard renderer.cgImage != nil else { fatalError("Gregorian widget \(name) failed to render") }
+        }
+
         print("WidgetRenderChecks passed (all 30 widgets rendered cleanly in FA & EN with long titles)")
     }
 }

@@ -40,13 +40,30 @@ enum MenuBarAgendaIndicator: String, CaseIterable, Codable {
     }
 
     static let additionalDateSpacing: CGFloat = 4
+    private static let pickerIconSlotWidth: CGFloat = 14
+    private static let pickerTitleSpacing: CGFloat = 7
 
     @MainActor func statusImage(for summary: AgendaIndicatorSummary, persian: Bool) -> NSImage? {
         guard let glyph = image(for:summary,persian:persian) else { return nil }
         let gap = Self.additionalDateSpacing
-        let size = NSSize(width:glyph.size.width + gap,height:glyph.size.height)
+        return Self.paddedImage(glyph,width:glyph.size.width + gap,originX:gap)
+    }
+
+    /// Pads picker icons into a uniform horizontal slot with spacing between the icon and item title.
+    @MainActor func pickerImage(for summary: AgendaIndicatorSummary, persian: Bool) -> NSImage? {
+        let offGlyph = NSImage(systemSymbolName:"circle.slash",accessibilityDescription:nil)
+        guard let glyph = image(for:summary,persian:persian) ?? offGlyph else { return nil }
+        let slotWidth = max(Self.pickerIconSlotWidth,glyph.size.width)
+        let totalWidth = slotWidth + Self.pickerTitleSpacing
+        let centerInset = (slotWidth - glyph.size.width) / 2
+        let originX = persian ? Self.pickerTitleSpacing + centerInset : centerInset
+        return Self.paddedImage(glyph,width:totalWidth,originX:originX)
+    }
+
+    @MainActor private static func paddedImage(_ glyph: NSImage, width: CGFloat, originX: CGFloat) -> NSImage {
+        let size = NSSize(width:width,height:glyph.size.height)
         let padded = NSImage(size:size,flipped:false) { _ in
-            glyph.draw(in:NSRect(origin:NSPoint(x:gap,y:0),size:glyph.size))
+            glyph.draw(in:NSRect(origin:NSPoint(x:originX,y:0),size:glyph.size))
             return true
         }
         padded.isTemplate = glyph.isTemplate

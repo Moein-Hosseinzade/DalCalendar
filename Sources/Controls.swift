@@ -864,8 +864,7 @@ struct MenuBarIndicatorPicker: NSViewRepresentable {
             for style in MenuBarAgendaIndicator.allCases {
                 button.addItem(withTitle:style.title(persian:persian))
                 button.lastItem?.representedObject = style.rawValue
-                button.lastItem?.image = style.image(for:sample,persian:persian)
-                    ?? NSImage(systemSymbolName:"circle.slash",accessibilityDescription:nil)
+                button.lastItem?.image = style.pickerImage(for:sample,persian:persian)
             }
         }
         button.selectItem(withTitle:selection.title(persian:persian))

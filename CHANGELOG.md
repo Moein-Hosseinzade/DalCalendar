@@ -2,6 +2,28 @@
 
 ---
 
+## 1.10.4 (build 77) — 2026-12-10
+
+### Added
+
+- No additions.
+
+### Modified
+
+- **Menu Bar Agenda Indicator Picker Spacing (`MenuBarAgendaIndicator.swift`, `Controls.swift`)**:
+  - Added uniform icon slot and horizontal title spacing (`pickerImage`) in **Settings → Calendars → Today’s agenda indicator** so indicator icons (including `Blue and amber dots`) have breathing room next to their labels in both English (LTR) and Persian (RTL).
+- **Widget #1 (`TodayGlassTileView`) English Event & Task Labels (`SmallWidgets.swift`)**:
+  - Replaced the abbreviated `"ev"` label and unpluralized `"task"` label with full, properly pluralized English words (`event`/`events` and `task`/`tasks`).
+- **Widgets #16 (`16. Seasons & Milestones`) & #26 (`26. Seasons Wheel`) Gregorian Primary Calendar Support (`WidgetComponents.swift`, `MediumWidgets.swift`, `SmallWidgetsExtra.swift`, `DalCalendarWidgetBundle.swift`, `WidgetRenderChecks.swift`)**:
+  - Updated season progress, season day/length counts, year number, and year-elapsed percentage (`% Year` / `٪ سال`) to follow the active primary calendar (**Gregorian** or **Solar Hijri**) and removed unintended numeric grouping commas (e.g., `1,405` → `1405` / `2026`).
+  - Added Gregorian seasonal and calendar milestones (`New Year`, `Spring Equinox`, `Summer Solstice`, `Autumn Equinox`, `Winter Solstice`, `Christmas Day`, plus enabled US/CA regional holidays) with primary-date-first ordering (`Dec 21 · ۳۰ آذر`, or `Dec 21` when secondary dates are hidden) when **Primary calendar** is set to **Gregorian**.
+
+### Removed
+
+- No removals.
+
+---
+
 ## 1.10.3 (build 76) — 2026-12-10
 
 ### Added

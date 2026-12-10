@@ -114,23 +114,30 @@ struct TodayGlassTileView: View {
                 HStack {
                     HStack(spacing: 4) {
                         Circle().fill(theme.eventDot).frame(width: 5, height: 5)
-                        Text(fa ? "\(digits(eventsCount)) رویداد" : "\(eventsCount) ev")
+                        Text(countText(eventsCount, faUnit: "رویداد", enUnit: "event", fa: fa))
                             .font(WidgetFont.regular(9))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.85)
                     }
                     Spacer(minLength: 4)
                     HStack(spacing: 4) {
                         Circle().fill(theme.taskDot).frame(width: 5, height: 5)
-                        Text(fa ? "\(digits(tasksCount)) کار" : "\(tasksCount) task")
+                        Text(countText(tasksCount, faUnit: "کار", enUnit: "task", fa: fa))
                             .font(WidgetFont.regular(9))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.85)
                     }
                 }
                 .padding(.top, 5)
             }
         }
+    }
+
+    private func countText(_ count: Int, faUnit: String, enUnit: String, fa: Bool) -> String {
+        if fa { return "\(digits(count)) \(faUnit)" }
+        return "\(count) \(count == 1 ? enUnit : "\(enUnit)s")"
     }
 }
 

@@ -176,8 +176,8 @@ struct DalWidget16_PersianSeasons: Widget {
     let kind = "DalCalendarWidget16_PersianSeasons"
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: DalWidgetProvider()) { PersianSeasonsMilestonesView(entry: $0) }
-            .configurationDisplayName("16. Seasons & Solar Milestones")
-            .description("4-season Solar Hijri progress tracker with Yalda and Nowruz countdowns.")
+            .configurationDisplayName("16. Seasons & Milestones")
+            .description("4-season progress tracker with upcoming seasonal and calendar milestones.")
             .supportedFamilies([.systemMedium])
             .contentMarginsDisabled()
     }
@@ -289,7 +289,7 @@ struct DalWidget26_SeasonsWheel: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: DalWidgetProvider()) { SeasonsWheelSmallView(entry: $0) }
             .configurationDisplayName("26. Seasons Wheel")
-            .description("4-quarter Solar Hijri seasonal wheel with days elapsed and remaining.")
+            .description("4-quarter seasonal wheel with days elapsed and remaining.")
             .supportedFamilies([.systemSmall])
             .contentMarginsDisabled()
     }

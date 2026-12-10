@@ -292,31 +292,75 @@ enum WidgetDateHelper {
     }
 
     static func solarSeason(for day: CivilDay, fa: Bool) -> SeasonState {
-        let cal = CivilDay.calendar(.persian)
-        let p = day.parts(.persian)
-        let year = p.year ?? 1405
-        let month = p.month ?? 1
-        let ordinal = cal.ordinality(of: .day, in: .year, for: day.noon) ?? 1
-        let yearLength = cal.range(of: .day, in: .year, for: day.noon)?.count ?? 365
-        let progress = day.yearProgress(.persian)
-        let pct = Int((progress.fraction * 100).rounded())
+        season(for: day, primary: .persian, fa: fa)
+    }
 
-        let s1Len = 93 // Farvardin-Khordad (31*3)
-        let s2Len = 93 // Tir-Shahrivar (31*3)
-        let s3Len = 90 // Mehr-Azar (30*3)
-        let s4Len = max(89, yearLength - s1Len - s2Len - s3Len) // Dey-Esfand
+    static func season(for day: CivilDay, primary: Calendar.Identifier, fa: Bool) -> SeasonState {
+        let cal = CivilDay.calendar(primary)
+        let p = day.parts(primary)
+        let year = p.year ?? (primary == .persian ? 1405 : 2026)
+        let month = p.month ?? 1
+        let progress = day.yearProgress(primary)
+        let pct = Int((progress.fraction * 100).rounded())
 
         let seasonIdx: Int
         let dayInSeason: Int
         let seasonLen: Int
-        if month <= 3 {
-            seasonIdx = 0; dayInSeason = ordinal; seasonLen = s1Len
-        } else if month <= 6 {
-            seasonIdx = 1; dayInSeason = ordinal - s1Len; seasonLen = s2Len
-        } else if month <= 9 {
-            seasonIdx = 2; dayInSeason = ordinal - s1Len - s2Len; seasonLen = s3Len
+        let priorFilled: Bool
+
+        if primary == .persian {
+            let ordinal = cal.ordinality(of: .day, in: .year, for: day.noon) ?? 1
+            let yearLength = cal.range(of: .day, in: .year, for: day.noon)?.count ?? 365
+            let s1Len = 93 // Farvardin-Khordad (31*3)
+            let s2Len = 93 // Tir-Shahrivar (31*3)
+            let s3Len = 90 // Mehr-Azar (30*3)
+            let s4Len = max(89, yearLength - s1Len - s2Len - s3Len) // Dey-Esfand
+            priorFilled = true
+            if month <= 3 {
+                seasonIdx = 0; dayInSeason = ordinal; seasonLen = s1Len
+            } else if month <= 6 {
+                seasonIdx = 1; dayInSeason = ordinal - s1Len; seasonLen = s2Len
+            } else if month <= 9 {
+                seasonIdx = 2; dayInSeason = ordinal - s1Len - s2Len; seasonLen = s3Len
+            } else {
+                seasonIdx = 3; dayInSeason = ordinal - s1Len - s2Len - s3Len; seasonLen = s4Len
+            }
         } else {
-            seasonIdx = 3; dayInSeason = ordinal - s1Len - s2Len - s3Len; seasonLen = s4Len
+            func daysBetween(_ start: CivilDay, _ end: CivilDay) -> Int {
+                Int(round(end.noon.timeIntervalSince(start.noon) / 86400))
+            }
+            let spring = CivilDay(year, 3, 20)
+            let summer = CivilDay(year, 6, 21)
+            let autumn = CivilDay(year, 9, 22)
+            let winter = CivilDay(year, 12, 21)
+            let prevWinter = CivilDay(year - 1, 12, 21)
+            let nextSpring = CivilDay(year + 1, 3, 20)
+            if day < spring {
+                seasonIdx = 3
+                dayInSeason = daysBetween(prevWinter, day) + 1
+                seasonLen = daysBetween(prevWinter, spring)
+                priorFilled = false
+            } else if day < summer {
+                seasonIdx = 0
+                dayInSeason = daysBetween(spring, day) + 1
+                seasonLen = daysBetween(spring, summer)
+                priorFilled = true
+            } else if day < autumn {
+                seasonIdx = 1
+                dayInSeason = daysBetween(summer, day) + 1
+                seasonLen = daysBetween(summer, autumn)
+                priorFilled = true
+            } else if day < winter {
+                seasonIdx = 2
+                dayInSeason = daysBetween(autumn, day) + 1
+                seasonLen = daysBetween(autumn, winter)
+                priorFilled = true
+            } else {
+                seasonIdx = 3
+                dayInSeason = daysBetween(winter, day) + 1
+                seasonLen = daysBetween(winter, nextSpring)
+                priorFilled = true
+            }
         }
 
         let namesFa = ["بهار", "تابستان", "پاییز", "زمستان"]
@@ -326,9 +370,13 @@ enum WidgetDateHelper {
 
         let segs: [(name: String, fraction: Double, active: Bool)] = (0..<4).map { i in
             let frac: Double
-            if i < seasonIdx { frac = 1.0 }
-            else if i > seasonIdx { frac = 0.0 }
-            else { frac = min(1.0, max(0.05, Double(dayInSeason) / Double(seasonLen))) }
+            if i == seasonIdx {
+                frac = min(1.0, max(0.05, Double(max(1, dayInSeason)) / Double(max(1, seasonLen))))
+            } else if priorFilled && i < seasonIdx {
+                frac = 1.0
+            } else {
+                frac = 0.0
+            }
             return (names[i], frac, i == seasonIdx)
         }
 
@@ -336,7 +384,7 @@ enum WidgetDateHelper {
             currentName: names[seasonIdx],
             symbol: symbols[seasonIdx],
             dayInSeason: max(1, dayInSeason),
-            seasonLength: seasonLen,
+            seasonLength: max(1, seasonLen),
             yearNumber: year,
             yearPercent: pct,
             segments: segs
@@ -351,33 +399,77 @@ enum WidgetDateHelper {
     }
 
     static func nextSolarMilestones(from today: CivilDay, fa: Bool) -> [SolarMilestone] {
-        let cal = CivilDay.calendar(.persian)
-        let p = today.parts(.persian)
-        let year = p.year ?? 1405
+        nextMilestones(from: today, primary: .persian, regions: [], showSecondary: true, fa: fa)
+    }
 
-        let defs: [(month: Int, day: Int, fa: String, en: String)] = [
-            (1, 1, "نوروز", "Nowruz"),
-            (4, 13, "جشن تیرگان", "Tirgan"),
-            (7, 16, "جشن مهرگان", "Mehregan"),
-            (9, 30, "شب یلدا", "Yalda Night")
-        ]
+    static func nextMilestones(
+        from today: CivilDay,
+        primary: Calendar.Identifier,
+        regions: Set<String>,
+        showSecondary: Bool,
+        fa: Bool
+    ) -> [SolarMilestone] {
+        let cal = CivilDay.calendar(primary)
+        let year = today.parts(primary).year ?? (primary == .persian ? 1405 : 2026)
+        let secondaryKind: Calendar.Identifier = primary == .persian ? .gregorian : .persian
 
-        var upcoming: [SolarMilestone] = []
+        func dateLabel(for target: CivilDay) -> String {
+            let primaryDate = dayMonthShort(target, kind: primary)
+            guard showSecondary else { return primaryDate }
+            return "\(primaryDate) · \(dayMonthShort(target, kind: secondaryKind))"
+        }
+
+        let defs: [(month: Int, day: Int, fa: String, en: String, appendYear: Bool)] = primary == .persian
+            ? [
+                (1, 1, "نوروز", "Nowruz", true),
+                (4, 13, "جشن تیرگان", "Tirgan", false),
+                (7, 16, "جشن مهرگان", "Mehregan", false),
+                (9, 30, "شب یلدا", "Yalda Night", false)
+            ]
+            : [
+                (1, 1, "سال نو", "New Year", true),
+                (3, 20, "اعتدال بهاری", "Spring Equinox", false),
+                (6, 21, "انقلاب تابستانی", "Summer Solstice", false),
+                (9, 22, "اعتدال پاییزی", "Autumn Equinox", false),
+                (12, 21, "انقلاب زمستانی", "Winter Solstice", false),
+                (12, 25, "کریسمس", "Christmas Day", false)
+            ]
+
+        var upcomingByDate: [String: SolarMilestone] = [:]
         for y in [year, year + 1] {
             for def in defs {
                 guard let date = cal.date(from: DateComponents(year: y, month: def.month, day: def.day, hour: 12)) else { continue }
                 let target = CivilDay(date)
                 let delta = Int(round(target.noon.timeIntervalSince(today.noon) / 86400))
-                if delta >= 1 {
-                    let title = def.month == 1 && def.day == 1
-                        ? (fa ? "\(def.fa) \(digits(y))" : "\(def.en) \(y)")
-                        : (fa ? def.fa : def.en)
-                    let label = "\(dayMonthShort(target, kind: .persian)) · \(dayMonthShort(target, kind: .gregorian))"
-                    upcoming.append(SolarMilestone(id: "\(y)-\(def.month)-\(def.day)", title: title, dateLabel: label, daysAway: delta))
+                guard delta >= 1 else { continue }
+                let title = def.appendYear
+                    ? (fa ? "\(def.fa) \(digits(y))" : "\(def.en) \(y)")
+                    : (fa ? def.fa : def.en)
+                upcomingByDate[target.iso] = SolarMilestone(
+                    id: "\(y)-\(def.month)-\(def.day)",
+                    title: title,
+                    dateLabel: dateLabel(for: target),
+                    daysAway: delta
+                )
+            }
+        }
+
+        if primary == .gregorian && !regions.isEmpty {
+            for offset in 1...180 {
+                let target = today.adding(offset)
+                guard upcomingByDate[target.iso] == nil else { continue }
+                if let reg = regionalHolidays(target, regions: regions).first {
+                    upcomingByDate[target.iso] = SolarMilestone(
+                        id: "reg-\(target.iso)-\(reg.region)",
+                        title: fa ? reg.fa : reg.en,
+                        dateLabel: dateLabel(for: target),
+                        daysAway: offset
+                    )
                 }
             }
         }
-        return Array(upcoming.sorted { $0.daysAway < $1.daysAway }.prefix(2))
+
+        return Array(upcomingByDate.values.sorted { $0.daysAway < $1.daysAway }.prefix(2))
     }
 
     static func yearProgress(for day: CivilDay, primary: Calendar.Identifier, fa: Bool) -> (fraction: Double, percentText: String, remainingText: String, elapsed: Int, total: Int) {

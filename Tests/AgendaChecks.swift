@@ -132,8 +132,12 @@ import Foundation
         precondition(dots.image(for:unchecked,persian:false)?.size == NSSize(width:6,height:16))
         precondition(dots.statusImage(for:emptySummary,persian:false) == nil)
         precondition(dots.statusImage(for:unchecked,persian:false)?.size == NSSize(width:10,height:16))
+        precondition(dots.pickerImage(for:unchecked,persian:false)?.size == NSSize(width:21,height:16))
+        precondition(dots.pickerImage(for:unchecked,persian:true)?.size == NSSize(width:21,height:16))
         let bell = MenuBarAgendaIndicator.bell
         precondition(bell.statusImage(for:eventSummary,persian:false)?.isTemplate ==
+                     bell.image(for:eventSummary,persian:false)?.isTemplate)
+        precondition(bell.pickerImage(for:eventSummary,persian:false)?.isTemplate ==
                      bell.image(for:eventSummary,persian:false)?.isTemplate)
         let ics = CalendarExport.events(read.items)
         precondition(ics.contains("DTSTART;VALUE=DATE:20261130") && ics.contains("Meeting\\,\\nجلسه"))
