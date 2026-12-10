@@ -2,6 +2,25 @@
 
 ---
 
+## 1.11.0 (build 79) — 2026-12-10
+
+### Added
+
+- **Editable Repeat Rules for Synced Apple & Google Calendar Events and Reminders (`Controls.swift`, `AppleCalendarSync.swift`, `Agenda.swift`, `Recurrence.swift`, `AppleSyncChecks.swift`)**:
+  - Unlocked **Repeat** (`Daily`, `Weekly`, `Monthly`, `Yearly`, `Never`), **End repeat**, and **End date** controls when editing existing writable macOS Calendar (iCloud, Google, Exchange, etc.) events and macOS Reminders.
+  - Preserves custom EventKit recurrence patterns (such as multi-week intervals or specific weekdays) whenever only title or date/time is edited, and displays a subtle notice when a synced item has a custom pattern.
+  - Applies repeat-rule changes on recurring Calendar events automatically with `.futureEvents` scope and keeps the Solar Hijri **Missing date** option hidden for synced EventKit items.
+
+### Modified
+
+- No modifications.
+
+### Removed
+
+- No removals.
+
+---
+
 ## 1.10.5 (build 78) — 2026-12-10
 
 ### Added

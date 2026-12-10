@@ -24,7 +24,7 @@ struct AgendaItem: Identifiable, Codable, Equatable {
     var defaultSkip = UserDefaults.standard.bool(forKey:"skipMissing")
     var didSave: (() -> Void)?
     var onExternalToggleDone: ((AgendaItem) -> Void)?
-    var onExternalEdit: ((AgendaItem, EditRange, Bool) -> Void)?
+    var onExternalEdit: ((AgendaItem, EditRange, Bool, Bool) -> Void)?
     private var writable = true
     private let file: URL?
     init(file: URL?, migratingFrom legacyFile: URL? = nil) {

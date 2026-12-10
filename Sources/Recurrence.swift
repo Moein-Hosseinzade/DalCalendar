@@ -72,7 +72,8 @@ extension Agenda {
     }
     func edit(_ changed: AgendaItem, original: AgendaItem, range: EditRange, delete: Bool = false) {
         if original.apple != nil {
-            onExternalEdit?(delete ? original : changed,range,delete)
+            let ruleChanged = !delete && (changed.rule?.unit != original.rule?.unit || changed.rule?.through != original.rule?.through)
+            onExternalEdit?(delete ? original : changed,range,delete,ruleChanged)
             return
         }
         guard let day = original.occurrenceDay, let index = items.firstIndex(where:{$0.id == original.id}),

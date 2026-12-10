@@ -15,6 +15,7 @@ struct AppleLink: Codable, Equatable {
     var span: Int?
     var colorHex: UInt32?
     var recurring: Bool
+    var hasCustomRecurrence: Bool = false
 
     var displayName: String {
         let source = sourceTitle.trimmingCharacters(in:.whitespacesAndNewlines)
@@ -102,7 +103,7 @@ protocol AppleStoreBackend: AnyObject {
     func fetchEvents(calendarIDs: Set<String>, ranges: [(Date, Date)]) -> [AgendaItem]
     func fetchReminders(calendarIDs: Set<String>) async -> [AgendaItem]
     func createItem(_ item: AgendaItem, calendarID: String) throws
-    func updateItem(_ item: AgendaItem, future: Bool) throws
+    func updateItem(_ item: AgendaItem, future: Bool, updateRecurrence: Bool) throws
     func deleteItem(_ item: AgendaItem, future: Bool) throws
     func toggleReminder(_ item: AgendaItem) throws
     func observeChanges(_ handler: @escaping @MainActor () -> Void) -> AnyObject?
@@ -202,7 +203,7 @@ final class LiveEventKitBackend: AppleStoreBackend {
         }
     }
 
-    func updateItem(_ item: AgendaItem, future: Bool) throws {
+    func updateItem(_ item: AgendaItem, future: Bool, updateRecurrence: Bool) throws {
         guard let link = item.apple else { throw AppleSyncError(message:"Missing Apple calendar link.") }
         guard !link.locked else { throw AppleSyncError(message:"This calendar is read-only.") }
         if link.kind == .event {
@@ -210,13 +211,19 @@ final class LiveEventKitBackend: AppleStoreBackend {
                 throw AppleSyncError(message:"Could not find this event in macOS Calendar.")
             }
             Self.apply(item, to:event, duration:link.duration, span:link.span)
-            let span: EKSpan = (future && link.recurring) ? .futureEvents : .thisEvent
+            if updateRecurrence {
+                Self.replaceRecurrenceRules(on:event, with:item.rule)
+            }
+            let span: EKSpan = ((future || updateRecurrence) && link.recurring) ? .futureEvents : .thisEvent
             try store.save(event, span:span, commit:true)
         } else {
             guard let reminder = store.calendarItem(withIdentifier:link.identifier) as? EKReminder else {
                 throw AppleSyncError(message:"Could not find this reminder in macOS Reminders.")
             }
             Self.apply(item, to:reminder)
+            if updateRecurrence {
+                Self.replaceRecurrenceRules(on:reminder, with:item.rule)
+            }
             try store.save(reminder, commit:true)
         }
     }
@@ -288,7 +295,7 @@ final class LiveEventKitBackend: AppleStoreBackend {
         return fallback
     }
 
-    private static func recurrenceRule(from rule: RepeatRule?) -> EKRecurrenceRule? {
+    static func recurrenceRule(from rule: RepeatRule?) -> EKRecurrenceRule? {
         guard let rule else { return nil }
         let frequency: EKRecurrenceFrequency
         switch rule.unit {
@@ -306,7 +313,31 @@ final class LiveEventKitBackend: AppleStoreBackend {
         return EKRecurrenceRule(recurrenceWith:frequency,interval:1,end:end)
     }
 
-    private static func repeatRule(from rules: [EKRecurrenceRule]?) -> RepeatRule? {
+    static func replaceRecurrenceRules(on item: EKCalendarItem, with rule: RepeatRule?) {
+        for existing in item.recurrenceRules ?? [] {
+            item.removeRecurrenceRule(existing)
+        }
+        if let ekRule = recurrenceRule(from:rule) {
+            item.addRecurrenceRule(ekRule)
+        }
+    }
+
+    static func hasCustomRecurrence(_ rules: [EKRecurrenceRule]?) -> Bool {
+        guard let rules, !rules.isEmpty else { return false }
+        if rules.count > 1 { return true }
+        let r = rules[0]
+        if r.interval != 1 { return true }
+        if let d = r.daysOfTheWeek, !d.isEmpty { return true }
+        if let d = r.daysOfTheMonth, !d.isEmpty { return true }
+        if let m = r.monthsOfTheYear, !m.isEmpty { return true }
+        if let w = r.weeksOfTheYear, !w.isEmpty { return true }
+        if let y = r.daysOfTheYear, !y.isEmpty { return true }
+        if let p = r.setPositions, !p.isEmpty { return true }
+        if let count = r.recurrenceEnd?.occurrenceCount, count > 0 { return true }
+        return false
+    }
+
+    static func repeatRule(from rules: [EKRecurrenceRule]?) -> RepeatRule? {
         guard let first = rules?.first else { return nil }
         let unit: RepeatUnit
         switch first.frequency {
@@ -379,7 +410,8 @@ final class LiveEventKitBackend: AppleStoreBackend {
             duration: duration,
             span: span,
             colorHex: cal.flatMap { hexColor($0.cgColor) },
-            recurring: event.hasRecurrenceRules
+            recurring: event.hasRecurrenceRules,
+            hasCustomRecurrence: hasCustomRecurrence(event.recurrenceRules)
         )
         let stableKey = "event|" + identifier + "|" + String(Int(event.startDate.timeIntervalSinceReferenceDate))
         return AgendaItem(
@@ -413,7 +445,8 @@ final class LiveEventKitBackend: AppleStoreBackend {
             duration: nil,
             span: nil,
             colorHex: cal.flatMap { hexColor($0.cgColor) },
-            recurring: reminder.hasRecurrenceRules
+            recurring: reminder.hasRecurrenceRules,
+            hasCustomRecurrence: hasCustomRecurrence(reminder.recurrenceRules)
         )
         return AgendaItem(
             id: deterministicUUID("reminder|" + identifier),
@@ -542,8 +575,8 @@ final class AppleCalendarSync: ObservableObject {
         store.onExternalToggleDone = { [weak self] item in
             self?.toggleDone(item)
         }
-        store.onExternalEdit = { [weak self] item, range, delete in
-            self?.saveExternal(item, range:range, delete:delete)
+        store.onExternalEdit = { [weak self] item, range, delete, ruleChanged in
+            self?.saveExternal(item, range:range, delete:delete, updateRecurrence:ruleChanged)
         }
         if storeObserver == nil {
             storeObserver = backend.observeChanges { [weak self] in
@@ -710,13 +743,13 @@ final class AppleCalendarSync: ObservableObject {
         }
     }
 
-    func saveExternal(_ item: AgendaItem, range: EditRange, delete: Bool) {
-        let future = range == .future && item.apple?.recurring == true
+    func saveExternal(_ item: AgendaItem, range: EditRange, delete: Bool, updateRecurrence: Bool = false) {
+        let future = (range == .future || updateRecurrence) && item.apple?.recurring == true
         do {
             if delete {
                 try backend.deleteItem(item, future:future)
             } else {
-                try backend.updateItem(item, future:future)
+                try backend.updateItem(item, future:future, updateRecurrence:updateRecurrence)
             }
             agenda?.problem = nil
             scheduleRefresh(delay:.milliseconds(50))

@@ -31,6 +31,10 @@ struct ItemEditor: View {
     let close: () -> Void
     private var isExisting: Bool { item.apple != nil || agenda.items.contains(where:{$0.id == item.id}) }
     private var isRecurringAppleEvent: Bool { original.apple?.kind == .event && original.apple?.recurring == true }
+    private var isReadOnlyAppleItem: Bool { item.apple?.locked == true }
+    private var repeatChanged: Bool {
+        item.rule?.unit != original.rule?.unit || item.rule?.through != original.rule?.through
+    }
     init(item: AgendaItem,opt: Options,agenda: Agenda,onSize: @escaping (CGSize, Bool) -> Void,close: @escaping () -> Void) {
         self.onSize = onSize
         original = item
@@ -48,6 +52,11 @@ struct ItemEditor: View {
         item.start = item.kind == .event && timed ? picked : nil
         if item.apple == nil && !isExisting && !destinationCalendarID.isEmpty {
             if apple.createItem(item,calendarID:destinationCalendarID) { close() }
+            return
+        }
+        if isRecurringAppleEvent && repeatChanged {
+            deleting = false
+            finish(.future)
             return
         }
         if original.occurrenceDay != nil || isRecurringAppleEvent { deleting = false; rangePrompt = true }
@@ -305,7 +314,14 @@ struct ItemEditor: View {
             .background(pillBg,in:RoundedRectangle(cornerRadius:10))
             .accessibilityElement(children:.contain)
             .accessibilityLabel(opt.t("تکرار","Repeat"))
-            .disabled(item.apple != nil)
+            .disabled(isReadOnlyAppleItem)
+            if item.apple?.hasCustomRecurrence == true && !isReadOnlyAppleItem {
+                Text(opt.t("این مورد الگوی تکرار سفارشی دارد؛ با تغییر این بخش، الگوی جدید جایگزین می‌شود.",
+                           "This item has a custom repeat pattern; changing repeat will replace it."))
+                    .font(vaz(11.5))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal:false,vertical:true)
+            }
             if let rule = item.rule {
                 Divider()
                 LabeledContent(opt.t("پایان تکرار","End repeat")) {
@@ -338,23 +354,23 @@ struct ItemEditor: View {
                     }
                     .padding(2)
                     .background(pillBg,in:RoundedRectangle(cornerRadius:8))
-                    .disabled(item.apple != nil)
+                    .disabled(isReadOnlyAppleItem)
                 }
                 if let end = rule.through {
-                    let kind: Calendar.Identifier = rule.persian ? .persian : .gregorian
+                    let kind: Calendar.Identifier = (item.apple != nil ? opt.persianPrimary : rule.persian) ? .persian : .gregorian
                     LabeledContent(opt.t("تاریخ پایان","End date")) {
                         DatePickerButton(kind:kind,selection:max(end,startDay),label:end.label(kind),
                                          earliest:startDay,pillBackground:pillBg,isPresented:$endDateOpen) { day in
                             item.rule?.through = day
                         }
-                        .disabled(item.apple != nil)
+                        .disabled(isReadOnlyAppleItem)
                     }
                     if invalidRepeatEnd {
                         Text(opt.t("تاریخ پایان باید در روز شروع یا بعد از آن باشد.","Choose an end date on or after the start date."))
                             .foregroundStyle(.red).font(vaz(12))
                     }
                 }
-                if rule.unit.usesDayOfMonth && destinationCalendarID.isEmpty {
+                if rule.unit.usesDayOfMonth && item.apple == nil && destinationCalendarID.isEmpty {
                     Divider()
                     let currentMissing = item.rule?.missing ?? .settings
                     LabeledContent(opt.t("روز ناموجود","Missing date")) {

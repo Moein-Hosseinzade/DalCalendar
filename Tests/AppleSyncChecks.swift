@@ -1,3 +1,4 @@
+import EventKit
 import Foundation
 
 @MainActor
@@ -10,6 +11,7 @@ private final class MockAppleBackend: AppleStoreBackend {
     var events: [AgendaItem] = []
     var reminders: [AgendaItem] = []
     var lastUpdateFuture: Bool?
+    var lastUpdateRecurrence: Bool?
     var lastDeleteFuture: Bool?
     var changeHandler: (@MainActor () -> Void)?
 
@@ -63,20 +65,29 @@ private final class MockAppleBackend: AppleStoreBackend {
         if item.kind == .event { events.append(created) } else { reminders.append(created) }
     }
 
-    func updateItem(_ item: AgendaItem, future: Bool) throws {
+    func updateItem(_ item: AgendaItem, future: Bool, updateRecurrence: Bool) throws {
         guard let link = item.apple, !link.locked else { throw AppleSyncError(message:"Locked") }
         lastUpdateFuture = future
+        lastUpdateRecurrence = updateRecurrence
         if link.kind == .event {
             if let idx = events.firstIndex(where:{ $0.apple?.identifier == link.identifier }) {
                 events[idx].title = item.title
                 events[idx].date = item.date
                 events[idx].start = item.start
+                if updateRecurrence {
+                    events[idx].rule = item.rule
+                    events[idx].apple?.recurring = item.rule != nil
+                }
             }
         } else {
             if let idx = reminders.firstIndex(where:{ $0.apple?.identifier == link.identifier }) {
                 reminders[idx].title = item.title
                 reminders[idx].date = item.date
                 reminders[idx].done = item.done
+                if updateRecurrence {
+                    reminders[idx].rule = item.rule
+                    reminders[idx].apple?.recurring = item.rule != nil
+                }
             }
         }
     }
@@ -215,16 +226,43 @@ private final class MockAppleBackend: AppleStoreBackend {
         let recurring = AgendaItem(kind:.event,title:"Weekly Sync",date:today,start:today.noon,apple:AppleLink(
             kind:.event,identifier:"ev-rec",occurrenceStart:today.noon,calendarID:"g-work",
             calendarTitle:"Work",sourceTitle:"Google",locked:false,duration:1800,span:nil,colorHex:0x4285F4,recurring:true
-        ))
+        ),rule:RepeatRule(unit:.weekly,zoneID:"UTC"))
         backend.events.append(recurring)
         await sync.refresh()
-        var recEdited = agenda.externalItems.first(where:{ $0.apple?.identifier == "ev-rec" })!
+        let recOriginal = agenda.externalItems.first(where:{ $0.apple?.identifier == "ev-rec" })!
+        var recEdited = recOriginal
         recEdited.title = "Weekly Sync (Updated)"
-        agenda.edit(recEdited,original:recEdited,range:.occurrence)
-        precondition(backend.lastUpdateFuture == false)
-        agenda.edit(recEdited,original:recEdited,range:.future)
-        precondition(backend.lastUpdateFuture == true)
-        agenda.edit(recEdited,original:recEdited,range:.future,delete:true)
+        agenda.edit(recEdited,original:recOriginal,range:.occurrence)
+        precondition(backend.lastUpdateFuture == false && backend.lastUpdateRecurrence == false)
+        agenda.edit(recEdited,original:recOriginal,range:.future)
+        precondition(backend.lastUpdateFuture == true && backend.lastUpdateRecurrence == false)
+
+        // Editing repeat frequency or end date updates recurrence rules and forces future scope on recurring events.
+        var recChangedRule = recOriginal
+        recChangedRule.rule = RepeatRule(unit:.monthly,zoneID:"UTC",through:today.adding(90))
+        agenda.edit(recChangedRule,original:recOriginal,range:.occurrence)
+        precondition(backend.lastUpdateFuture == true && backend.lastUpdateRecurrence == true)
+        await sync.refresh()
+        let recAfterMonthly = agenda.externalItems.first(where:{ $0.apple?.identifier == "ev-rec" })!
+        precondition(recAfterMonthly.rule?.unit == .monthly && recAfterMonthly.rule?.through == today.adding(90))
+
+        // Clearing repeat rule removes recurrence cleanly.
+        var recCleared = recAfterMonthly
+        recCleared.rule = nil
+        agenda.edit(recCleared,original:recAfterMonthly,range:.future)
+        precondition(backend.lastUpdateRecurrence == true)
+        await sync.refresh()
+        precondition(agenda.externalItems.first(where:{ $0.apple?.identifier == "ev-rec" })?.rule == nil)
+
+        // Custom recurrence detection vs standard interval=1 rules.
+        let standardRule = LiveEventKitBackend.recurrenceRule(from:RepeatRule(unit:.yearly,zoneID:"UTC",through:today.adding(365)))!
+        precondition(!LiveEventKitBackend.hasCustomRecurrence([standardRule]))
+        let roundTripped = LiveEventKitBackend.repeatRule(from:[standardRule])
+        precondition(roundTripped?.unit == .yearly && roundTripped?.through == today.adding(365))
+        let biweeklyRule = EKRecurrenceRule(recurrenceWith:.weekly,interval:2,end:nil)
+        precondition(LiveEventKitBackend.hasCustomRecurrence([biweeklyRule]))
+
+        agenda.edit(recOriginal,original:recOriginal,range:.future,delete:true)
         precondition(backend.lastDeleteFuture == true)
 
         // Simulated upgrade: prefs still enabled, TCC reset to notDetermined -> auto re-authorize hides button once granted.
